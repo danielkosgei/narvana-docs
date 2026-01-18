@@ -1,4 +1,8 @@
 name = "narvana-docs"
 compatibility_date = "2026-01-18"
 compatibility_flags = ["nodejs_compat"]
-pages_build_output_dir = "dist"
+main = "dist/_worker.js/index.js"
+
+[assets]
+binding = "ASSETS"
+directory = "./dist"
