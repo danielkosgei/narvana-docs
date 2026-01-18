@@ -1,0 +1,583 @@
+---
+title: 'Custom Domains'
+description: 'Learn how to configure custom domains and SSL certificates for your services in Narvana'
+category: 'user-guide'
+order: 8
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Overview
+
+By default, Narvana assigns services a subdomain like `service-name.app-name.narvana.example.com`. Custom domains allow you to use your own domain names like `www.example.com` or `api.example.com` for your services.
+
+## Prerequisites
+
+Before configuring custom domains, you need:
+
+1. **A domain name** you own and control
+2. **Access to DNS settings** for your domain
+3. **A running service** in Narvana to point the domain to
+
+## Default Domains
+
+Every service automatically gets a default domain:
+
+```
+{service-name}.{app-name}.{narvana-base-domain}
+```
+
+For example:
+- Application: `my-blog`
+- Service: `web`
+- Base domain: `narvana.example.com`
+- Default domain: `web.my-blog.narvana.example.com`
+
+<Aside type='note'>
+Default domains are automatically configured with SSL certificates. No additional setup required.
+</Aside>
+
+## Adding Custom Domains
+
+### Single Domain
+
+Add a custom domain to a service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domain": "www.example.com"
+  }'
+```
+
+Response:
+```json
+{
+  "id": "dom_abc123",
+  "domain": "www.example.com",
+  "serviceId": "svc_def456",
+  "status": "pending",
+  "dnsRecords": [
+    {
+      "type": "CNAME",
+      "name": "www",
+      "value": "web.my-blog.narvana.example.com"
+    }
+  ],
+  "createdAt": "2025-01-17T10:00:00Z"
+}
+```
+
+### Multiple Domains
+
+A service can have multiple custom domains:
+
+```bash
+# Add www.example.com
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"domain": "www.example.com"}'
+
+# Add example.com (apex domain)
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"domain": "example.com"}'
+```
+
+### Service Configuration
+
+You can also specify domains when creating or updating a service:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domains": ["www.example.com", "example.com"]
+  }'
+```
+
+## DNS Configuration
+
+After adding a custom domain, you need to configure DNS records.
+
+### CNAME Records (Subdomains)
+
+For subdomains like `www.example.com` or `api.example.com`:
+
+1. Go to your DNS provider (Cloudflare, Route53, etc.)
+2. Add a CNAME record:
+   - **Name**: `www` (or your subdomain)
+   - **Value**: `web.my-blog.narvana.example.com` (your service's default domain)
+   - **TTL**: 300 (or automatic)
+
+Example DNS configuration:
+
+| Type | Name | Value | TTL |
+|------|------|-------|-----|
+| CNAME | www | web.my-blog.narvana.example.com | 300 |
+| CNAME | api | api.my-blog.narvana.example.com | 300 |
+
+### A Records (Apex Domains)
+
+For apex domains like `example.com`:
+
+<Aside type='note'>
+Some DNS providers don't support CNAME records for apex domains. Use A records or ALIAS records instead.
+</Aside>
+
+**Option 1: A Record**
+
+Point directly to Narvana's load balancer IP:
+
+| Type | Name | Value | TTL |
+|------|------|-------|-----|
+| A | @ | 203.0.113.10 | 300 |
+
+Get the load balancer IP:
+```bash
+curl -X GET https://your-narvana-instance.com/v1/settings/load-balancer \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Option 2: ALIAS Record (Cloudflare, Route53)**
+
+Some providers support ALIAS records for apex domains:
+
+| Type | Name | Value | TTL |
+|------|------|-------|-----|
+| ALIAS | @ | web.my-blog.narvana.example.com | Auto |
+
+**Option 3: Redirect**
+
+Redirect apex to www:
+
+1. Add A record for apex pointing to redirect service
+2. Add CNAME for www pointing to your service
+3. Configure redirect from `example.com` to `www.example.com`
+
+### Verifying DNS Configuration
+
+Check if DNS is configured correctly:
+
+```bash
+# Check CNAME record
+dig www.example.com CNAME
+
+# Check A record
+dig example.com A
+
+# Check from Narvana
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123/verify \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "domain": "www.example.com",
+  "verified": true,
+  "dnsRecords": [
+    {
+      "type": "CNAME",
+      "name": "www",
+      "expected": "web.my-blog.narvana.example.com",
+      "actual": "web.my-blog.narvana.example.com",
+      "valid": true
+    }
+  ]
+}
+```
+
+## SSL Certificates
+
+Narvana automatically provisions SSL certificates for custom domains using Let's Encrypt.
+
+### Automatic Certificate Provisioning
+
+When you add a custom domain:
+
+1. **DNS verification**: Narvana verifies DNS is configured correctly
+2. **Certificate request**: Requests a certificate from Let's Encrypt
+3. **HTTP-01 challenge**: Completes ACME challenge automatically
+4. **Certificate installation**: Installs certificate on load balancer
+5. **Auto-renewal**: Automatically renews before expiration
+
+### Certificate Status
+
+Check certificate status:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "id": "dom_abc123",
+  "domain": "www.example.com",
+  "status": "active",
+  "certificate": {
+    "status": "issued",
+    "issuer": "Let's Encrypt",
+    "validFrom": "2025-01-17T10:00:00Z",
+    "validUntil": "2025-04-17T10:00:00Z",
+    "autoRenew": true
+  }
+}
+```
+
+### Certificate States
+
+- **pending**: Waiting for DNS verification
+- **validating**: Completing ACME challenge
+- **issued**: Certificate active and installed
+- **renewing**: Automatic renewal in progress
+- **failed**: Certificate issuance failed
+
+### Manual Certificate Upload
+
+For custom certificates (not Let's Encrypt):
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123/certificate \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "certificate": "'"$(cat cert.pem | base64)"'",
+    "privateKey": "'"$(cat key.pem | base64)"'",
+    "chain": "'"$(cat chain.pem | base64)"'"
+  }'
+```
+
+<Aside type='caution'>
+Manual certificates are not automatically renewed. You must update them before expiration.
+</Aside>
+
+## Wildcard Domains
+
+Wildcard domains allow you to match multiple subdomains with a single configuration.
+
+### Adding Wildcard Domain
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domain": "*.example.com"
+  }'
+```
+
+This matches:
+- `app1.example.com`
+- `app2.example.com`
+- `anything.example.com`
+
+But not:
+- `example.com` (apex)
+- `sub.app1.example.com` (nested subdomain)
+
+### DNS Configuration for Wildcards
+
+Add a wildcard CNAME record:
+
+| Type | Name | Value | TTL |
+|------|------|-------|-----|
+| CNAME | * | web.my-blog.narvana.example.com | 300 |
+
+### Wildcard Certificates
+
+Wildcard certificates require DNS-01 challenge:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domain": "*.example.com",
+    "certificateMethod": "dns-01"
+  }'
+```
+
+Narvana will provide DNS TXT records to add:
+
+```json
+{
+  "domain": "*.example.com",
+  "status": "pending",
+  "dnsRecords": [
+    {
+      "type": "TXT",
+      "name": "_acme-challenge",
+      "value": "abc123def456ghi789"
+    }
+  ]
+}
+```
+
+Add the TXT record to your DNS, then verify:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123/verify \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Domain Management
+
+### Listing Domains
+
+List all domains for a service:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "domains": [
+    {
+      "id": "dom_abc123",
+      "domain": "www.example.com",
+      "status": "active",
+      "primary": true
+    },
+    {
+      "id": "dom_def456",
+      "domain": "example.com",
+      "status": "active",
+      "primary": false
+    }
+  ]
+}
+```
+
+### Setting Primary Domain
+
+Set which domain is primary (used in redirects):
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "primary": true
+  }'
+```
+
+### Removing Domains
+
+Remove a custom domain:
+
+```bash
+curl -X DELETE https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<Aside type='note'>
+Removing a domain doesn't delete DNS records. You need to remove those manually from your DNS provider.
+</Aside>
+
+## Advanced Configuration
+
+### Domain Redirects
+
+Redirect one domain to another:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domain": "example.com",
+    "redirect": {
+      "target": "www.example.com",
+      "permanent": true
+    }
+  }'
+```
+
+This creates a 301 redirect from `example.com` to `www.example.com`.
+
+### Force HTTPS
+
+Automatically redirect HTTP to HTTPS:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "forceHttps": true
+  }'
+```
+
+### Custom Headers
+
+Add custom headers for a domain:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "headers": {
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      "X-Frame-Options": "DENY",
+      "X-Content-Type-Options": "nosniff"
+    }
+  }'
+```
+
+## Common DNS Providers
+
+### Cloudflare
+
+1. Log in to Cloudflare dashboard
+2. Select your domain
+3. Go to DNS settings
+4. Add CNAME record:
+   - **Type**: CNAME
+   - **Name**: www
+   - **Target**: web.my-blog.narvana.example.com
+   - **Proxy status**: DNS only (gray cloud)
+   - **TTL**: Auto
+
+<Aside type='caution'>
+If using Cloudflare proxy (orange cloud), SSL/TLS mode must be "Full" or "Full (strict)" for HTTPS to work correctly.
+</Aside>
+
+### AWS Route 53
+
+1. Open Route 53 console
+2. Select your hosted zone
+3. Create record:
+   - **Record name**: www
+   - **Record type**: CNAME
+   - **Value**: web.my-blog.narvana.example.com
+   - **TTL**: 300
+
+For apex domains, use ALIAS record:
+   - **Record name**: (leave empty)
+   - **Record type**: A - IPv4 address
+   - **Alias**: Yes
+   - **Alias target**: Load balancer DNS name
+
+### Google Cloud DNS
+
+1. Open Cloud DNS console
+2. Select your DNS zone
+3. Add record set:
+   - **DNS name**: www.example.com
+   - **Resource record type**: CNAME
+   - **TTL**: 5 minutes
+   - **Canonical name**: web.my-blog.narvana.example.com
+
+### Namecheap
+
+1. Log in to Namecheap
+2. Go to Domain List
+3. Click Manage next to your domain
+4. Go to Advanced DNS
+5. Add new record:
+   - **Type**: CNAME Record
+   - **Host**: www
+   - **Value**: web.my-blog.narvana.example.com
+   - **TTL**: Automatic
+
+## Troubleshooting
+
+### "DNS not configured" Error
+
+DNS records aren't set up correctly:
+
+1. Verify DNS records with `dig` or `nslookup`
+2. Check for typos in CNAME value
+3. Wait for DNS propagation (can take up to 48 hours)
+4. Clear DNS cache: `sudo dscacheutil -flushcache` (macOS)
+
+### "Certificate validation failed" Error
+
+Let's Encrypt couldn't validate domain ownership:
+
+1. Verify DNS is configured and propagated
+2. Ensure domain points to Narvana load balancer
+3. Check HTTP-01 challenge endpoint is accessible
+4. Verify no firewall blocking port 80
+5. Try manual verification: `GET /v1/.../domains/.../verify`
+
+### "Certificate expired" Error
+
+Certificate wasn't renewed automatically:
+
+1. Check auto-renewal is enabled
+2. Verify domain DNS is still correct
+3. Manually trigger renewal:
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/domains/dom_abc123/renew \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### "Domain already in use" Error
+
+Domain is already configured for another service:
+
+1. List all domains: `GET /v1/domains`
+2. Find which service uses the domain
+3. Remove from old service first
+4. Add to new service
+
+### SSL/TLS Errors
+
+Browser shows SSL warnings:
+
+1. Verify certificate is issued and valid
+2. Check certificate matches domain name
+3. Ensure certificate chain is complete
+4. Verify intermediate certificates are installed
+5. Test with SSL Labs: https://www.ssllabs.com/ssltest/
+
+## Best Practices
+
+### Domain Strategy
+
+- **Use www**: Prefer `www.example.com` over apex `example.com`
+- **Redirect apex**: Redirect `example.com` → `www.example.com`
+- **Consistent scheme**: Always use HTTPS in production
+- **Separate environments**: Use subdomains for staging (staging.example.com)
+
+### DNS Configuration
+
+- **Low TTL initially**: Use 300s TTL when setting up
+- **Increase TTL later**: Increase to 3600s once stable
+- **Monitor propagation**: Use DNS checker tools
+- **Document changes**: Keep record of DNS changes
+
+### Certificate Management
+
+- **Auto-renewal**: Always enable automatic renewal
+- **Monitor expiration**: Set up alerts for expiring certificates
+- **Test renewals**: Verify renewal process works
+- **Backup certificates**: Keep copies of custom certificates
+
+### Security
+
+- **Force HTTPS**: Always redirect HTTP to HTTPS
+- **HSTS headers**: Enable Strict-Transport-Security
+- **Security headers**: Add X-Frame-Options, CSP, etc.
+- **Regular audits**: Check SSL configuration regularly
+
+## Next Steps
+
+- [Configure secrets for certificates](/docs/user-guide/secrets-management)
+- [Set up monitoring](/docs/user-guide/troubleshooting)
+- [Deploy your application](/docs/user-guide/deployments)
+- [Learn about load balancing](/docs/developer-guide/architecture-overview)

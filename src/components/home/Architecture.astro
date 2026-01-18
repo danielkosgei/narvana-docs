@@ -1,0 +1,66 @@
+---
+import { Button } from 'astro-pure/user'
+
+const components = [
+  {
+    name: 'Control Plane',
+    description: 'Central management server that orchestrates builds, schedules deployments, and manages authentication.',
+    items: ['REST API', 'Scheduler', 'Build Workers', 'PostgreSQL Database']
+  },
+  {
+    name: 'Node Agents',
+    description: 'Lightweight agents running on compute nodes that execute deployments and manage containers via Podman.',
+    items: ['gRPC Communication', 'Container Management', 'Resource Reporting']
+  },
+  {
+    name: 'Binary Cache',
+    description: 'Attic-based cache that stores and distributes build artifacts for fast, efficient deployments.',
+    items: ['Artifact Storage', 'Cache Locality', 'Build Acceleration']
+  }
+]
+---
+
+<section class='animate mb-16' id='architecture' aria-labelledby='architecture-heading'>
+  <div class='mb-12 text-center'>
+    <h2 id='architecture-heading' class='text-3xl font-bold sm:text-4xl mb-3'>Architecture Overview</h2>
+    <p class='text-muted-foreground text-lg'>
+      Distributed system design with control plane and node agents
+    </p>
+  </div>
+
+  <div class='space-y-6' role='region' aria-label='Architecture components'>
+    {components.map((component) => (
+      <div class='rounded-lg border bg-card p-6 shadow-sm'>
+        <h3 class='text-xl font-semibold mb-2'>{component.name}</h3>
+        <p class='text-muted-foreground mb-4 leading-relaxed'>{component.description}</p>
+        <ul class='flex flex-wrap gap-2'>
+          {component.items.map((item) => (
+            <li class='rounded-md bg-muted px-3 py-1 text-sm font-medium'>
+              {item}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+
+  <nav class='mt-8 text-center' aria-label='Next steps'>
+    <p class='mb-4 text-muted-foreground'>Ready to learn more?</p>
+    <div class='flex flex-col sm:flex-row gap-4 justify-center'>
+      <Button 
+        title='Read the Documentation' 
+        href='/docs/getting-started/introduction'
+        variant='ahead'
+      >
+        Read the Documentation
+      </Button>
+      <Button 
+        title='View API Reference' 
+        href='/api'
+        variant='ahead'
+      >
+        View API Reference
+      </Button>
+    </div>
+  </nav>
+</section>

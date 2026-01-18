@@ -1,0 +1,786 @@
+---
+title: 'Node Agent Configuration'
+description: 'Complete reference for configuring the Narvana Node Agent with environment variables and config files'
+category: 'node-agent'
+order: 3
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## Configuration Overview
+
+The Narvana Node Agent can be configured using three methods:
+
+1. **Configuration File** (YAML): Primary configuration method
+2. **Environment Variables**: Override config file settings
+3. **Command-Line Flags**: Override both config file and environment variables
+
+### Configuration Precedence
+
+When the same setting is defined in multiple places, the following precedence applies (highest to lowest):
+
+1. Command-line flags
+2. Environment variables
+3. Configuration file
+4. Default values
+
+<Aside type='tip'>
+Use configuration files for static settings, environment variables for deployment-specific values, and command-line flags for temporary overrides during debugging.
+</Aside>
+
+## Configuration File
+
+The default configuration file location is `/etc/narvana/node-agent.yaml`. You can specify a different location using the `--config` flag or `NARVANA_CONFIG_FILE` environment variable.
+
+### Complete Configuration Example
+
+```yaml
+# Control Plane Connection
+control_plane:
+  # URL of the control plane gRPC endpoint
+  url: "grpc://control-plane.example.com:50051"
+  
+  # Connection timeout
+  timeout: "30s"
+  
+  # Reconnection settings
+  reconnect:
+    initial_interval: "1s"
+    max_interval: "60s"
+    multiplier: 2.0
+    max_elapsed_time: "15m"
+  
+  # TLS configuration
+  tls:
+    enabled: true
+    cert_file: "/etc/narvana/certs/node.crt"
+    key_file: "/etc/narvana/certs/node.key"
+    ca_file: "/etc/narvana/certs/ca.crt"
+    # Skip certificate verification (insecure, for testing only)
+    insecure_skip_verify: false
+    # Server name for certificate validation
+    server_name: "control-plane.example.com"
+
+# Node Identity and Metadata
+node:
+  # Unique node name (must be unique across the cluster)
+  name: "node-01"
+  
+  # Geographic location
+  region: "us-east-1"
+  zone: "us-east-1a"
+  
+  # Custom labels for scheduling
+  labels:
+    environment: "production"
+    tier: "compute"
+    gpu: "false"
+    storage: "ssd"
+  
+  # Node capacity advertisement
+  capacity:
+    # Maximum number of containers this node can run
+    max_containers: 100
+    # CPU cores available for scheduling (0 = auto-detect)
+    cpu_cores: 0
+    # Memory available for scheduling in GB (0 = auto-detect)
+    memory_gb: 0
+
+# Resource Management
+resources:
+  # Reserved resources (not available for containers)
+  reserved:
+    cpu_cores: 1
+    memory_gb: 2
+    disk_gb: 10
+  
+  # Resource limits per container
+  limits:
+    max_cpu_cores: 8
+    max_memory_gb: 16
+    max_disk_gb: 100
+  
+  # Overcommit ratios (allow scheduling more than physical resources)
+  overcommit:
+    cpu: 1.5  # Allow 150% CPU overcommit
+    memory: 1.0  # No memory overcommit
+  
+  # Disk management
+  disk:
+    # Minimum free disk space before rejecting deployments
+    min_free_gb: 10
+    # Cleanup threshold (trigger cleanup when below this)
+    cleanup_threshold_gb: 20
+    # Paths to monitor
+    monitor_paths:
+      - "/var/lib/containers"
+      - "/nix/store"
+
+# Deployment Settings
+deployment:
+  # Default deployment mode: "oci", "nix", or "auto"
+  mode: "auto"
+  
+  # Timeouts
+  pull_timeout: "10m"
+  start_timeout: "5m"
+  stop_timeout: "30s"
+  health_check_timeout: "1m"
+  
+  # Retry settings
+  max_retries: 3
+  retry_delay: "10s"
+  
+  # Concurrent deployments
+  max_concurrent: 5
+  
+  # Container restart policy
+  restart_policy:
+    enabled: true
+    max_retries: 3
+    delay: "5s"
+
+# Podman Configuration
+podman:
+  # Podman socket path
+  socket: "unix:///run/podman/podman.sock"
+  
+  # Default network for containers
+  network: "narvana"
+  
+  # Storage driver (overlay, vfs, btrfs, zfs)
+  storage_driver: "overlay"
+  
+  # Storage options
+  storage_opts:
+    - "overlay.mount_program=/usr/bin/fuse-overlayfs"
+  
+  # Container runtime (crun, runc)
+  runtime: "crun"
+  
+  # Image pull settings
+  pull:
+    # Always pull images even if they exist locally
+    always: false
+    # Registries to search
+    registries:
+      - "docker.io"
+      - "ghcr.io"
+    # Registry authentication
+    auth:
+      "ghcr.io":
+        username: "user"
+        password: "token"
+  
+  # Logging driver for containers
+  log_driver: "journald"
+  
+  # Security options
+  security:
+    # Run containers in rootless mode
+    rootless: true
+    # Use user namespaces
+    userns: "auto"
+    # Seccomp profile
+    seccomp_profile: "/usr/share/containers/seccomp.json"
+    # AppArmor profile
+    apparmor_profile: "container-default"
+
+# Nix Configuration
+nix:
+  # Nix store path
+  store_path: "/nix/store"
+  
+  # Binary cache settings
+  cache:
+    # Cache URL
+    url: "https://cache.narvana.dev"
+    # Public keys for signature verification
+    public_keys:
+      - "cache.narvana.dev:abc123def456..."
+    # Priority (lower = higher priority)
+    priority: 40
+  
+  # Attic cache settings (for private caches)
+  attic:
+    enabled: true
+    endpoint: "https://attic.narvana.dev"
+    cache_name: "narvana"
+    # Authentication token
+    token: "${ATTIC_TOKEN}"
+  
+  # Build settings
+  build:
+    # Maximum number of concurrent builds
+    max_jobs: 4
+    # Build timeout
+    timeout: "30m"
+    # Use sandbox for builds
+    sandbox: true
+    # Cores per build job
+    cores: 2
+  
+  # Garbage collection
+  gc:
+    # Enable automatic garbage collection
+    enabled: true
+    # Run GC when disk usage exceeds this percentage
+    threshold_percent: 80
+    # Keep at least this many GB free
+    min_free_gb: 20
+    # GC schedule (cron format)
+    schedule: "0 2 * * *"  # 2 AM daily
+
+# Logging Configuration
+logging:
+  # Log level: debug, info, warn, error
+  level: "info"
+  
+  # Log format: json, text
+  format: "json"
+  
+  # Log output: stdout, stderr, file path
+  output: "/var/log/narvana/node-agent.log"
+  
+  # Log rotation
+  rotation:
+    enabled: true
+    max_size_mb: 100
+    max_age_days: 30
+    max_backups: 10
+    compress: true
+  
+  # Component-specific log levels
+  components:
+    grpc: "warn"
+    podman: "info"
+    nix: "info"
+    deployment: "debug"
+
+# Metrics Configuration
+metrics:
+  # Enable Prometheus metrics
+  enabled: true
+  
+  # Metrics HTTP server
+  listen_address: "0.0.0.0"
+  port: 9090
+  path: "/metrics"
+  
+  # Collection intervals
+  collection:
+    node_metrics: "30s"
+    container_metrics: "15s"
+    deployment_metrics: "60s"
+  
+  # Metric labels
+  labels:
+    cluster: "production"
+    datacenter: "us-east-1"
+
+# Heartbeat Configuration
+heartbeat:
+  # Heartbeat interval
+  interval: "30s"
+  
+  # Heartbeat timeout
+  timeout: "10s"
+  
+  # Include detailed metrics in heartbeat
+  include_metrics: true
+  
+  # Failure threshold before marking node unhealthy
+  failure_threshold: 3
+
+# Health Check Configuration
+health:
+  # Health check HTTP server
+  enabled: true
+  listen_address: "0.0.0.0"
+  port: 8080
+  
+  # Health check endpoints
+  endpoints:
+    liveness: "/healthz"
+    readiness: "/ready"
+  
+  # Checks to perform
+  checks:
+    - name: "podman"
+      type: "command"
+      command: "podman info"
+      timeout: "5s"
+    - name: "nix"
+      type: "command"
+      command: "nix-store --version"
+      timeout: "5s"
+    - name: "disk"
+      type: "disk_space"
+      path: "/var/lib/containers"
+      min_free_gb: 10
+    - name: "control_plane"
+      type: "grpc_connection"
+      timeout: "5s"
+
+# Security Configuration
+security:
+  # Enable security features
+  enabled: true
+  
+  # Secrets management
+  secrets:
+    # SOPS configuration
+    sops:
+      enabled: true
+      age_key_file: "/etc/narvana/age-key.txt"
+    
+    # Secret injection method: env, file, both
+    injection_method: "both"
+    
+    # Secret file permissions
+    file_permissions: "0600"
+  
+  # Network security
+  network:
+    # Allowed CIDR ranges for container networking
+    allowed_cidrs:
+      - "10.0.0.0/8"
+      - "172.16.0.0/12"
+      - "192.168.0.0/16"
+    
+    # Block metadata service access
+    block_metadata_service: true
+  
+  # Container security
+  container:
+    # Drop all capabilities by default
+    drop_all_capabilities: true
+    # Allowed capabilities
+    allowed_capabilities:
+      - "NET_BIND_SERVICE"
+    # Read-only root filesystem
+    read_only_root: false
+    # No new privileges
+    no_new_privileges: true
+
+# Database Configuration (for local state)
+database:
+  # Database type: sqlite, postgres
+  type: "sqlite"
+  
+  # SQLite configuration
+  sqlite:
+    path: "/var/lib/narvana/node-agent.db"
+    # Enable WAL mode for better concurrency
+    wal_mode: true
+  
+  # PostgreSQL configuration (if type is postgres)
+  postgres:
+    host: "localhost"
+    port: 5432
+    database: "narvana_node"
+    user: "narvana"
+    password: "${DB_PASSWORD}"
+    sslmode: "require"
+
+# Feature Flags
+features:
+  # Enable experimental features
+  experimental:
+    # Pure Nix deployment mode
+    pure_nix: true
+    # GPU support
+    gpu_support: false
+    # Network policies
+    network_policies: false
+  
+  # Enable beta features
+  beta:
+    # Advanced scheduling hints
+    scheduling_hints: true
+    # Container snapshots
+    snapshots: false
+
+# Development Settings (disable in production)
+development:
+  # Enable debug mode
+  debug: false
+  
+  # Enable pprof profiling
+  pprof:
+    enabled: false
+    port: 6060
+  
+  # Mock control plane (for testing)
+  mock_control_plane: false
+```
+
+## Environment Variables
+
+All configuration options can be set via environment variables using the prefix `NARVANA_` followed by the configuration path in uppercase with underscores.
+
+### Common Environment Variables
+
+```bash
+# Control Plane
+export NARVANA_CONTROL_PLANE_URL="grpc://control-plane.example.com:50051"
+export NARVANA_CONTROL_PLANE_TLS_ENABLED="true"
+export NARVANA_CONTROL_PLANE_TLS_CERT_FILE="/etc/narvana/certs/node.crt"
+export NARVANA_CONTROL_PLANE_TLS_KEY_FILE="/etc/narvana/certs/node.key"
+export NARVANA_CONTROL_PLANE_TLS_CA_FILE="/etc/narvana/certs/ca.crt"
+
+# Node Identity
+export NARVANA_NODE_NAME="node-01"
+export NARVANA_NODE_REGION="us-east-1"
+export NARVANA_NODE_ZONE="us-east-1a"
+
+# Deployment
+export NARVANA_DEPLOYMENT_MODE="auto"
+export NARVANA_DEPLOYMENT_MAX_CONCURRENT="5"
+
+# Logging
+export NARVANA_LOGGING_LEVEL="info"
+export NARVANA_LOGGING_FORMAT="json"
+export NARVANA_LOGGING_OUTPUT="/var/log/narvana/node-agent.log"
+
+# Metrics
+export NARVANA_METRICS_ENABLED="true"
+export NARVANA_METRICS_PORT="9090"
+
+# Secrets
+export ATTIC_TOKEN="your-attic-token"
+export DB_PASSWORD="your-db-password"
+```
+
+### Environment Variable Naming Convention
+
+To convert a config file path to an environment variable:
+
+1. Add `NARVANA_` prefix
+2. Replace dots with underscores
+3. Convert to uppercase
+
+Examples:
+- `control_plane.url` → `NARVANA_CONTROL_PLANE_URL`
+- `logging.level` → `NARVANA_LOGGING_LEVEL`
+- `podman.storage_driver` → `NARVANA_PODMAN_STORAGE_DRIVER`
+
+<Aside type='note'>
+For nested maps like labels, use JSON format: `NARVANA_NODE_LABELS='{"env":"prod","tier":"compute"}'`
+</Aside>
+
+## Command-Line Flags
+
+Common command-line flags for the node agent:
+
+```bash
+# Configuration file
+node-agent --config /path/to/config.yaml
+
+# Control plane URL
+node-agent --control-plane-url grpc://control-plane.example.com:50051
+
+# Node name
+node-agent --node-name node-01
+
+# Log level
+node-agent --log-level debug
+
+# Metrics port
+node-agent --metrics-port 9090
+
+# Disable TLS (insecure, for testing only)
+node-agent --insecure
+
+# Version information
+node-agent --version
+
+# Help
+node-agent --help
+```
+
+## Configuration Validation
+
+The node agent validates configuration on startup. Common validation errors:
+
+### Missing Required Fields
+
+```
+Error: missing required field: control_plane.url
+```
+
+**Solution**: Set the control plane URL in config file or environment variable.
+
+### Invalid Values
+
+```
+Error: invalid log level: "verbose" (must be one of: debug, info, warn, error)
+```
+
+**Solution**: Use a valid log level value.
+
+### File Not Found
+
+```
+Error: certificate file not found: /etc/narvana/certs/node.crt
+```
+
+**Solution**: Ensure certificate files exist at the specified paths.
+
+### Port Conflicts
+
+```
+Error: failed to start metrics server: address already in use
+```
+
+**Solution**: Change the metrics port or stop the conflicting service.
+
+## Configuration Best Practices
+
+### Security
+
+1. **Protect sensitive files**:
+```bash
+chmod 600 /etc/narvana/node-agent.yaml
+chmod 600 /etc/narvana/certs/node.key
+```
+
+2. **Use environment variables for secrets**:
+```yaml
+attic:
+  token: "${ATTIC_TOKEN}"  # Don't hardcode tokens
+```
+
+3. **Enable TLS**:
+```yaml
+control_plane:
+  tls:
+    enabled: true  # Always use TLS in production
+```
+
+### Performance
+
+1. **Tune concurrent deployments**:
+```yaml
+deployment:
+  max_concurrent: 5  # Adjust based on node capacity
+```
+
+2. **Configure resource overcommit**:
+```yaml
+resources:
+  overcommit:
+    cpu: 1.5  # Allow some CPU overcommit
+    memory: 1.0  # Avoid memory overcommit
+```
+
+3. **Enable Nix garbage collection**:
+```yaml
+nix:
+  gc:
+    enabled: true
+    threshold_percent: 80
+```
+
+### Reliability
+
+1. **Configure appropriate timeouts**:
+```yaml
+deployment:
+  pull_timeout: "10m"  # Longer for large images
+  start_timeout: "5m"
+  stop_timeout: "30s"
+```
+
+2. **Enable container restart**:
+```yaml
+deployment:
+  restart_policy:
+    enabled: true
+    max_retries: 3
+```
+
+3. **Set up health checks**:
+```yaml
+health:
+  enabled: true
+  checks:
+    - name: "podman"
+      type: "command"
+      command: "podman info"
+```
+
+### Monitoring
+
+1. **Enable metrics**:
+```yaml
+metrics:
+  enabled: true
+  port: 9090
+```
+
+2. **Configure structured logging**:
+```yaml
+logging:
+  format: "json"
+  level: "info"
+```
+
+3. **Set up log rotation**:
+```yaml
+logging:
+  rotation:
+    enabled: true
+    max_size_mb: 100
+```
+
+## Configuration Templates
+
+### Minimal Configuration
+
+For simple setups:
+
+```yaml
+control_plane:
+  url: "grpc://control-plane.example.com:50051"
+  tls:
+    enabled: true
+    cert_file: "/etc/narvana/certs/node.crt"
+    key_file: "/etc/narvana/certs/node.key"
+    ca_file: "/etc/narvana/certs/ca.crt"
+
+node:
+  name: "node-01"
+  region: "us-east-1"
+  zone: "us-east-1a"
+```
+
+### Production Configuration
+
+For production deployments:
+
+```yaml
+control_plane:
+  url: "grpc://control-plane.example.com:50051"
+  tls:
+    enabled: true
+    cert_file: "/etc/narvana/certs/node.crt"
+    key_file: "/etc/narvana/certs/node.key"
+    ca_file: "/etc/narvana/certs/ca.crt"
+
+node:
+  name: "node-01"
+  region: "us-east-1"
+  zone: "us-east-1a"
+  labels:
+    environment: "production"
+    tier: "compute"
+
+resources:
+  reserved:
+    cpu_cores: 2
+    memory_gb: 4
+  limits:
+    max_cpu_cores: 16
+    max_memory_gb: 32
+
+deployment:
+  mode: "auto"
+  max_concurrent: 10
+
+logging:
+  level: "info"
+  format: "json"
+  rotation:
+    enabled: true
+
+metrics:
+  enabled: true
+  port: 9090
+
+health:
+  enabled: true
+  port: 8080
+
+security:
+  enabled: true
+  secrets:
+    sops:
+      enabled: true
+```
+
+### Development Configuration
+
+For local development:
+
+```yaml
+control_plane:
+  url: "grpc://localhost:50051"
+  tls:
+    enabled: false
+
+node:
+  name: "dev-node"
+  region: "local"
+  zone: "local"
+
+logging:
+  level: "debug"
+  format: "text"
+  output: "stdout"
+
+metrics:
+  enabled: true
+  port: 9090
+
+development:
+  debug: true
+  pprof:
+    enabled: true
+    port: 6060
+```
+
+## Dynamic Configuration Reload
+
+Some configuration options can be reloaded without restarting the agent:
+
+### Reload Configuration
+
+Send SIGHUP to reload configuration:
+
+```bash
+sudo systemctl reload narvana-node-agent
+# or
+sudo kill -HUP $(pidof node-agent)
+```
+
+### Reloadable Settings
+
+These settings can be reloaded without restart:
+
+- Log level
+- Metrics collection intervals
+- Heartbeat interval
+- Resource limits (within bounds)
+- Labels
+
+### Non-Reloadable Settings
+
+These settings require a restart:
+
+- Control plane URL
+- TLS configuration
+- Node name
+- Deployment mode
+- Podman/Nix paths
+
+## Next Steps
+
+Now that you understand configuration:
+
+- [Learn about Deployment Modes](/docs/node-agent/deployment-modes) - OCI vs Nix deployment
+- [Monitor Node Operations](/docs/node-agent/operations) - Monitoring and troubleshooting
+- [Review Security Best Practices](/docs/user-guide/secrets-management) - Secure your deployments
+

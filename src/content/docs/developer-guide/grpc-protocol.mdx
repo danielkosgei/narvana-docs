@@ -1,0 +1,889 @@
+---
+title: 'gRPC Protocol'
+description: 'Deep dive into the bidirectional streaming protocol between control plane and node agents'
+category: 'developer-guide'
+order: 6
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## Overview
+
+Narvana uses gRPC for efficient, type-safe communication between the control plane and node agents. The protocol is designed around bidirectional streaming to enable real-time deployment commands and status updates.
+
+## Protocol Architecture
+
+<Diagram code={`
+graph TB
+    subgraph "Control Plane"
+        API[API Server]
+        GRPC[gRPC Server<br/>:9090]
+        Scheduler[Scheduler]
+    end
+    
+    subgraph "Node Agent"
+        Client[gRPC Client]
+        DM[Deployment Manager]
+        HB[Heartbeat Manager]
+    end
+    
+    API --> Scheduler
+    Scheduler --> GRPC
+    
+    Client <-->|"WatchCommands<br/>(Server Stream)"| GRPC
+    Client -->|"Register<br/>(Unary)"| GRPC
+    Client -->|"Heartbeat<br/>(Unary)"| GRPC
+    Client -->|"ReportStatus<br/>(Unary)"| GRPC
+    Client -->|"PushLogs<br/>(Client Stream)"| GRPC
+    
+    GRPC --> Scheduler
+    
+    Client --> DM
+    Client --> HB
+    
+    style GRPC fill:#4f46e5
+    style Client fill:#059669
+    style Scheduler fill:#db2777
+`} caption="gRPC Communication Architecture" />
+
+## Service Definitions
+
+### ControlPlaneService
+
+The control plane exposes this service for node agents to connect to:
+
+```protobuf
+service ControlPlaneService {
+  // Node registration (unary)
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  
+  // Heartbeat (unary, every 10s)
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  
+  // Watch for deployment commands (server streaming, persistent)
+  rpc WatchCommands(WatchCommandsRequest) returns (stream DeploymentCommand);
+  
+  // Report deployment status changes (unary)
+  rpc ReportStatus(StatusReport) returns (StatusResponse);
+  
+  // Stream logs to control plane (client streaming)
+  rpc PushLogs(stream CPLogEntry) returns (PushLogsResponse);
+}
+```
+
+### AgentService
+
+The node agent exposes this service for direct control plane queries:
+
+```protobuf
+service AgentService {
+  // Deploy instructs the agent to deploy an artifact on the node.
+  rpc Deploy(DeployRequest) returns (DeployResponse);
+  
+  // Stop instructs the agent to stop a running deployment.
+  rpc Stop(StopRequest) returns (StopResponse);
+  
+  // GetStatus retrieves the current status of a deployment.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  
+  // StreamLogs streams logs from a deployment in real-time.
+  rpc StreamLogs(StreamLogsRequest) returns (stream LogEntry);
+}
+```
+
+## Communication Patterns
+
+### 1. Node Registration
+
+**Pattern**: Unary RPC (Request-Response)
+**Direction**: Node Agent → Control Plane
+**Frequency**: Once on startup
+
+<Diagram code={`
+sequenceDiagram
+    participant Agent as Node Agent
+    participant CP as Control Plane
+    
+    Agent->>CP: Register(RegisterRequest)
+    Note over Agent,CP: Contains node info,<br/>auth token, resources
+    
+    CP->>CP: Validate token
+    CP->>CP: Store node info
+    CP->>CP: Generate node ID
+    
+    CP-->>Agent: RegisterResponse
+    Note over Agent,CP: Contains node ID,<br/>config settings
+    
+    Agent->>Agent: Store node ID
+    Agent->>Agent: Apply config
+`} caption="Node Registration Flow" />
+
+**Request**:
+```protobuf
+message RegisterRequest {
+  NodeInfo node_info = 1;
+  string auth_token = 2;
+}
+
+message NodeInfo {
+  string id = 1;
+  string hostname = 2;
+  string address = 3;
+  int32 grpc_port = 4;
+  ResourceMetrics resources = 5;
+  repeated string cached_paths = 6;
+  int32 available_slots = 7;
+  int32 active_deployments = 8;
+  NodeDiskMetrics disk_metrics = 9;
+}
+```
+
+**Response**:
+```protobuf
+message RegisterResponse {
+  bool success = 1;
+  string node_id = 2;
+  string message = 3;
+  NodeConfig config = 4;
+}
+
+message NodeConfig {
+  int32 heartbeat_interval_seconds = 1;
+  int32 max_concurrent_deployments = 2;
+  int32 log_buffer_size = 3;
+}
+```
+
+**Example**:
+```go
+// Node agent registration
+client := proto.NewControlPlaneServiceClient(conn)
+
+req := &proto.RegisterRequest{
+    NodeInfo: &proto.NodeInfo{
+        Hostname: "node-1",
+        Address:  "192.168.1.100",
+        GrpcPort: 9090,
+        Resources: &proto.ResourceMetrics{
+            CpuTotal:        8.0,
+            CpuAvailable:    8.0,
+            MemoryTotal:     16 << 30, // 16GB
+            MemoryAvailable: 16 << 30,
+        },
+    },
+    AuthToken: "secret-token",
+}
+
+resp, err := client.Register(ctx, req)
+if err != nil {
+    log.Fatal(err)
+}
+
+nodeID := resp.NodeId
+```
+
+### 2. Heartbeat
+
+**Pattern**: Unary RPC (Request-Response)
+**Direction**: Node Agent → Control Plane
+**Frequency**: Every 10 seconds (configurable)
+
+<Diagram code={`
+sequenceDiagram
+    participant Agent as Node Agent
+    participant CP as Control Plane
+    
+    loop Every 10 seconds
+        Agent->>Agent: Collect metrics
+        Agent->>CP: Heartbeat(HeartbeatRequest)
+        Note over Agent,CP: Contains node ID,<br/>resources, deployments
+        
+        CP->>CP: Update last_heartbeat
+        CP->>CP: Update resources
+        CP->>CP: Mark node healthy
+        
+        CP-->>Agent: HeartbeatResponse
+    end
+`} caption="Heartbeat Flow" />
+
+**Request**:
+```protobuf
+message HeartbeatRequest {
+  string node_id = 1;
+  NodeInfo node_info = 2;
+  google.protobuf.Timestamp timestamp = 3;
+  bool draining = 4; // Node is shutting down
+}
+```
+
+**Response**:
+```protobuf
+message HeartbeatResponse {
+  bool success = 1;
+}
+```
+
+**Example**:
+```go
+// Send heartbeat every 10 seconds
+ticker := time.NewTicker(10 * time.Second)
+defer ticker.Stop()
+
+for range ticker.C {
+    req := &proto.HeartbeatRequest{
+        NodeId: nodeID,
+        NodeInfo: &proto.NodeInfo{
+            Resources:          collectResources(),
+            AvailableSlots:     getAvailableSlots(),
+            ActiveDeployments:  getActiveDeploymentCount(),
+        },
+        Timestamp: timestamppb.Now(),
+        Draining:  isShuttingDown,
+    }
+    
+    _, err := client.Heartbeat(ctx, req)
+    if err != nil {
+        log.Printf("Heartbeat failed: %v", err)
+    }
+}
+```
+
+### 3. Command Streaming
+
+**Pattern**: Server Streaming RPC
+**Direction**: Control Plane → Node Agent
+**Frequency**: Persistent connection
+
+<Diagram code={`
+sequenceDiagram
+    participant Agent as Node Agent
+    participant CP as Control Plane
+    participant Scheduler as Scheduler
+    
+    Agent->>CP: WatchCommands(WatchCommandsRequest)
+    Note over Agent,CP: Establishes persistent<br/>bidirectional stream
+    
+    CP-->>Agent: Stream established
+    
+    loop Continuous
+        Scheduler->>CP: New deployment ready
+        CP->>CP: Select node
+        CP-->>Agent: DeploymentCommand(DEPLOY)
+        
+        Agent->>Agent: Process deployment
+        Agent->>CP: ReportStatus(STARTING)
+        Agent->>Agent: Start container
+        Agent->>CP: ReportStatus(RUNNING)
+    end
+    
+    Note over Agent,CP: Connection maintained<br/>until node shutdown
+`} caption="Command Streaming Flow" />
+
+**Request**:
+```protobuf
+message WatchCommandsRequest {
+  string node_id = 1;
+  string auth_token = 2;
+}
+```
+
+**Stream Response**:
+```protobuf
+message DeploymentCommand {
+  string command_id = 1;
+  CommandType type = 2;
+  google.protobuf.Timestamp deadline = 3;
+  
+  oneof command {
+    CPDeployRequest deploy = 10;
+    CPStopRequest stop = 11;
+    CPRestartRequest restart = 12;
+    CPUpdateConfigRequest update_config = 13;
+    CPLogStreamRequest stream_logs = 14;
+  }
+}
+
+enum CommandType {
+  COMMAND_UNKNOWN = 0;
+  COMMAND_DEPLOY = 1;
+  COMMAND_STOP = 2;
+  COMMAND_RESTART = 3;
+  COMMAND_UPDATE_CONFIG = 4;
+  COMMAND_STREAM_LOGS = 5;
+}
+```
+
+**Example**:
+```go
+// Watch for commands
+stream, err := client.WatchCommands(ctx, &proto.WatchCommandsRequest{
+    NodeId:    nodeID,
+    AuthToken: authToken,
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+// Process commands
+for {
+    cmd, err := stream.Recv()
+    if err == io.EOF {
+        break
+    }
+    if err != nil {
+        log.Printf("Stream error: %v", err)
+        continue
+    }
+    
+    switch cmd.Type {
+    case proto.CommandType_COMMAND_DEPLOY:
+        handleDeploy(cmd.GetDeploy())
+    case proto.CommandType_COMMAND_STOP:
+        handleStop(cmd.GetStop())
+    case proto.CommandType_COMMAND_RESTART:
+        handleRestart(cmd.GetRestart())
+    }
+}
+```
+
+### 4. Status Reporting
+
+**Pattern**: Unary RPC (Request-Response)
+**Direction**: Node Agent → Control Plane
+**Frequency**: On status change
+
+<Diagram code={`
+sequenceDiagram
+    participant Agent as Node Agent
+    participant CP as Control Plane
+    participant DB as Database
+    
+    Agent->>Agent: Deployment status changes
+    Agent->>CP: ReportStatus(StatusReport)
+    Note over Agent,CP: Contains deployment ID,<br/>status, container ID
+    
+    CP->>DB: Update deployment status
+    CP->>CP: Trigger webhooks
+    CP->>CP: Update metrics
+    
+    CP-->>Agent: StatusResponse(acknowledged)
+`} caption="Status Reporting Flow" />
+
+**Request**:
+```protobuf
+message StatusReport {
+  string node_id = 1;
+  string deployment_id = 2;
+  string command_id = 3;
+  DeploymentStatus status = 4;
+  string container_id = 5;
+  google.protobuf.Timestamp started_at = 6;
+  int32 exit_code = 7;
+  string error_message = 8;
+  ResourceUsage resource_usage = 9;
+}
+
+enum DeploymentStatus {
+  STATUS_UNKNOWN = 0;
+  STATUS_PENDING = 1;
+  STATUS_PULLING = 2;
+  STATUS_STARTING = 3;
+  STATUS_RUNNING = 4;
+  STATUS_STOPPING = 5;
+  STATUS_STOPPED = 6;
+  STATUS_FAILED = 7;
+}
+```
+
+**Response**:
+```protobuf
+message StatusResponse {
+  bool acknowledged = 1;
+}
+```
+
+**Example**:
+```go
+// Report status change
+req := &proto.StatusReport{
+    NodeId:       nodeID,
+    DeploymentId: deploymentID,
+    CommandId:    commandID,
+    Status:       proto.DeploymentStatus_STATUS_RUNNING,
+    ContainerId:  containerID,
+    StartedAt:    timestamppb.Now(),
+    ResourceUsage: &proto.ResourceUsage{
+        CpuPercent:     25.5,
+        MemoryBytes:    512 << 20, // 512MB
+        NetworkRxBytes: 1024,
+        NetworkTxBytes: 2048,
+    },
+}
+
+_, err := client.ReportStatus(ctx, req)
+if err != nil {
+    log.Printf("Failed to report status: %v", err)
+}
+```
+
+### 5. Log Streaming
+
+**Pattern**: Client Streaming RPC
+**Direction**: Node Agent → Control Plane
+**Frequency**: Continuous (buffered)
+
+<Diagram code={`
+sequenceDiagram
+    participant Agent as Node Agent
+    participant CP as Control Plane
+    participant Storage as Log Storage
+    
+    Agent->>CP: PushLogs() - Open stream
+    
+    loop Continuous
+        Agent->>Agent: Capture container logs
+        Agent->>Agent: Buffer logs
+        Agent->>CP: CPLogEntry (stream)
+        Agent->>CP: CPLogEntry (stream)
+        Agent->>CP: CPLogEntry (stream)
+        
+        CP->>Storage: Store logs
+        CP->>CP: Update metrics
+    end
+    
+    Agent->>CP: Close stream
+    CP-->>Agent: PushLogsResponse
+    Note over Agent,CP: Contains total<br/>entries received
+`} caption="Log Streaming Flow" />
+
+**Stream Request**:
+```protobuf
+message CPLogEntry {
+  string deployment_id = 1;
+  string stream_id = 2;
+  string service_name = 3;
+  google.protobuf.Timestamp timestamp = 4;
+  CPLogLevel level = 5;
+  string message = 6;
+  map<string, string> metadata = 7;
+}
+
+enum CPLogLevel {
+  CP_LOG_UNKNOWN = 0;
+  CP_LOG_DEBUG = 1;
+  CP_LOG_INFO = 2;
+  CP_LOG_WARN = 3;
+  CP_LOG_ERROR = 4;
+}
+```
+
+**Response**:
+```protobuf
+message PushLogsResponse {
+  int64 entries_received = 1;
+}
+```
+
+**Example**:
+```go
+// Stream logs to control plane
+stream, err := client.PushLogs(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+
+// Send log entries
+for logLine := range logChannel {
+    entry := &proto.CPLogEntry{
+        DeploymentId: deploymentID,
+        StreamId:     streamID,
+        ServiceName:  serviceName,
+        Timestamp:    timestamppb.Now(),
+        Level:        proto.CPLogLevel_CP_LOG_INFO,
+        Message:      logLine,
+    }
+    
+    if err := stream.Send(entry); err != nil {
+        log.Printf("Failed to send log: %v", err)
+        break
+    }
+}
+
+// Close stream and get response
+resp, err := stream.CloseAndRecv()
+if err != nil {
+    log.Printf("Failed to close stream: %v", err)
+}
+log.Printf("Sent %d log entries", resp.EntriesReceived)
+```
+
+## Deployment Commands
+
+### Deploy Command
+
+```protobuf
+message CPDeployRequest {
+  string deployment_id = 1;
+  string app_id = 2;
+  string service_name = 3;
+  string artifact = 4;
+  CPBuildType build_type = 5;
+  CPDeploymentConfig config = 6;
+  int32 version = 7;
+  string app_name = 8;
+}
+
+enum CPBuildType {
+  CP_BUILD_TYPE_UNKNOWN = 0;
+  CP_BUILD_TYPE_OCI = 1;
+  CP_BUILD_TYPE_NIX = 2;
+}
+
+message CPDeploymentConfig {
+  CPResourceSpec resources = 1;
+  int32 replicas = 2;
+  map<string, string> env_vars = 3;
+  repeated string depends_on = 4;
+  CPHealthCheckConfig health_check = 5;
+  int32 port = 6;
+}
+```
+
+**Example**:
+```go
+// Control plane sends deploy command
+cmd := &proto.DeploymentCommand{
+    CommandId: uuid.New().String(),
+    Type:      proto.CommandType_COMMAND_DEPLOY,
+    Deadline:  timestamppb.New(time.Now().Add(30 * time.Minute)),
+    Command: &proto.DeploymentCommand_Deploy{
+        Deploy: &proto.CPDeployRequest{
+            DeploymentId: deploymentID,
+            AppId:        appID,
+            ServiceName:  "api",
+            Artifact:     "/nix/store/abc123...-myapp",
+            BuildType:    proto.CPBuildType_CP_BUILD_TYPE_NIX,
+            Version:      1,
+            AppName:      "myapp",
+            Config: &proto.CPDeploymentConfig{
+                Resources: &proto.CPResourceSpec{
+                    Cpu:    "1",
+                    Memory: "1Gi",
+                },
+                EnvVars: map[string]string{
+                    "NODE_ENV": "production",
+                },
+                Port: 8080,
+                HealthCheck: &proto.CPHealthCheckConfig{
+                    Path:               "/health",
+                    Port:               8080,
+                    IntervalSeconds:    10,
+                    TimeoutSeconds:     5,
+                    HealthyThreshold:   2,
+                    UnhealthyThreshold: 3,
+                },
+            },
+        },
+    },
+}
+
+// Send via command stream
+stream.Send(cmd)
+```
+
+### Stop Command
+
+```protobuf
+message CPStopRequest {
+  string deployment_id = 1;
+  bool force = 2;
+  int32 timeout_seconds = 3;
+}
+```
+
+**Example**:
+```go
+cmd := &proto.DeploymentCommand{
+    CommandId: uuid.New().String(),
+    Type:      proto.CommandType_COMMAND_STOP,
+    Command: &proto.DeploymentCommand_Stop{
+        Stop: &proto.CPStopRequest{
+            DeploymentId:   deploymentID,
+            Force:          false,
+            TimeoutSeconds: 30,
+        },
+    },
+}
+```
+
+## Connection Management
+
+### Reconnection Strategy
+
+Node agents implement exponential backoff for reconnection:
+
+```go
+func connectWithRetry(ctx context.Context, addr string) (*grpc.ClientConn, error) {
+    backoff := time.Second
+    maxBackoff := 5 * time.Minute
+    
+    for {
+        conn, err := grpc.DialContext(ctx, addr,
+            grpc.WithTransportCredentials(insecure.NewCredentials()),
+            grpc.WithBlock(),
+        )
+        if err == nil {
+            return conn, nil
+        }
+        
+        log.Printf("Connection failed: %v, retrying in %v", err, backoff)
+        
+        select {
+        case <-time.After(backoff):
+            backoff *= 2
+            if backoff > maxBackoff {
+                backoff = maxBackoff
+            }
+        case <-ctx.Done():
+            return nil, ctx.Err()
+        }
+    }
+}
+```
+
+### Keepalive Configuration
+
+```go
+// Control plane server
+grpc.NewServer(
+    grpc.KeepaliveParams(keepalive.ServerParameters{
+        Time:    10 * time.Second,
+        Timeout: 3 * time.Second,
+    }),
+    grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{
+        MinTime:             5 * time.Second,
+        PermitWithoutStream: true,
+    }),
+)
+
+// Node agent client
+grpc.Dial(addr,
+    grpc.WithKeepaliveParams(keepalive.ClientParameters{
+        Time:                10 * time.Second,
+        Timeout:             3 * time.Second,
+        PermitWithoutStream: true,
+    }),
+)
+```
+
+### Stream Recovery
+
+```go
+func watchCommandsWithRecovery(ctx context.Context, client proto.ControlPlaneServiceClient) {
+    for {
+        stream, err := client.WatchCommands(ctx, &proto.WatchCommandsRequest{
+            NodeId:    nodeID,
+            AuthToken: authToken,
+        })
+        if err != nil {
+            log.Printf("Failed to establish stream: %v", err)
+            time.Sleep(5 * time.Second)
+            continue
+        }
+        
+        // Process commands until stream breaks
+        for {
+            cmd, err := stream.Recv()
+            if err == io.EOF {
+                log.Println("Stream closed by server")
+                break
+            }
+            if err != nil {
+                log.Printf("Stream error: %v", err)
+                break
+            }
+            
+            handleCommand(cmd)
+        }
+        
+        // Reconnect after brief delay
+        time.Sleep(time.Second)
+    }
+}
+```
+
+## Security
+
+### Authentication
+
+**Token-Based Authentication**:
+```go
+// Node agent includes auth token in requests
+req := &proto.RegisterRequest{
+    NodeInfo:  nodeInfo,
+    AuthToken: os.Getenv("AGENT_AUTH_TOKEN"),
+}
+```
+
+**Server-Side Validation**:
+```go
+// Control plane validates token
+func (s *Server) Register(ctx context.Context, req *proto.RegisterRequest) (*proto.RegisterResponse, error) {
+    if !s.auth.ValidateToken(req.AuthToken) {
+        return nil, status.Error(codes.Unauthenticated, "invalid auth token")
+    }
+    
+    // Process registration
+    return &proto.RegisterResponse{Success: true}, nil
+}
+```
+
+### TLS Configuration
+
+**Production Setup**:
+```go
+// Load TLS credentials
+creds, err := credentials.NewServerTLSFromFile("server.crt", "server.key")
+if err != nil {
+    log.Fatal(err)
+}
+
+// Create server with TLS
+server := grpc.NewServer(grpc.Creds(creds))
+```
+
+**Client Configuration**:
+```go
+// Load TLS credentials
+creds, err := credentials.NewClientTLSFromFile("ca.crt", "")
+if err != nil {
+    log.Fatal(err)
+}
+
+// Connect with TLS
+conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(creds))
+```
+
+## Error Handling
+
+### gRPC Status Codes
+
+```go
+import "google.golang.org/grpc/codes"
+import "google.golang.org/grpc/status"
+
+// Return specific error codes
+if deployment == nil {
+    return nil, status.Error(codes.NotFound, "deployment not found")
+}
+
+if !hasCapacity {
+    return nil, status.Error(codes.ResourceExhausted, "node at capacity")
+}
+
+if err := validate(req); err != nil {
+    return nil, status.Error(codes.InvalidArgument, err.Error())
+}
+```
+
+### Client Error Handling
+
+```go
+resp, err := client.Deploy(ctx, req)
+if err != nil {
+    st, ok := status.FromError(err)
+    if !ok {
+        log.Printf("Unknown error: %v", err)
+        return
+    }
+    
+    switch st.Code() {
+    case codes.NotFound:
+        log.Println("Deployment not found")
+    case codes.ResourceExhausted:
+        log.Println("Node at capacity")
+    case codes.InvalidArgument:
+        log.Printf("Invalid request: %s", st.Message())
+    default:
+        log.Printf("Error: %s", st.Message())
+    }
+}
+```
+
+## Performance Considerations
+
+### Message Size Limits
+
+```go
+// Increase max message size for large deployments
+grpc.NewServer(
+    grpc.MaxRecvMsgSize(10 << 20), // 10MB
+    grpc.MaxSendMsgSize(10 << 20),
+)
+```
+
+### Connection Pooling
+
+```go
+// Reuse connections
+var (
+    connMu sync.Mutex
+    conns  = make(map[string]*grpc.ClientConn)
+)
+
+func getConnection(addr string) (*grpc.ClientConn, error) {
+    connMu.Lock()
+    defer connMu.Unlock()
+    
+    if conn, ok := conns[addr]; ok {
+        return conn, nil
+    }
+    
+    conn, err := grpc.Dial(addr, opts...)
+    if err != nil {
+        return nil, err
+    }
+    
+    conns[addr] = conn
+    return conn, nil
+}
+```
+
+### Buffering
+
+```go
+// Buffer log entries before streaming
+type LogBuffer struct {
+    entries []*proto.CPLogEntry
+    mu      sync.Mutex
+    maxSize int
+}
+
+func (b *LogBuffer) Add(entry *proto.CPLogEntry) {
+    b.mu.Lock()
+    defer b.mu.Unlock()
+    
+    b.entries = append(b.entries, entry)
+    
+    if len(b.entries) >= b.maxSize {
+        b.flush()
+    }
+}
+
+func (b *LogBuffer) flush() {
+    // Send buffered entries
+    for _, entry := range b.entries {
+        stream.Send(entry)
+    }
+    b.entries = b.entries[:0]
+}
+```
+
+## Next Steps
+
+- [Scheduler Design](/docs/developer-guide/scheduler-design) - Learn about deployment scheduling
+- [Build Workers](/docs/developer-guide/build-workers) - Understand build system
+- [Testing](/docs/developer-guide/testing) - Write tests for gRPC services
+- [Contributing](/docs/developer-guide/contributing) - Start contributing

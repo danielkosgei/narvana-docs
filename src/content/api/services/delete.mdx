@@ -1,0 +1,44 @@
+---
+title: 'Delete Service'
+description: 'Delete a service from an application'
+endpoint: '/v1/apps/\{appID\}/services/\{serviceName\}'
+method: 'DELETE'
+auth: true
+order: 5
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="DELETE"
+  path="/v1/apps/\{appID\}/services/\{serviceName\}"
+  description="Permanently delete a service and all its deployments. This action cannot be undone."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+| `serviceName` | string | Service name |
+
+## Response (204 No Content)
+
+No response body. The service has been deleted.
+
+## Example Usage
+
+```bash
+curl -X DELETE http://localhost:8080/api/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Notes
+
+- Service must be stopped before deletion
+- All deployment history will be removed
+- All configuration and secrets will be deleted
+- This operation cannot be undone
+

@@ -1,0 +1,27 @@
+---
+import { Quote } from 'astro-pure/advanced'
+import PageLayout from '@/layouts/BaseLayout.astro'
+import Hero from '@/components/home/Hero.astro'
+import FeaturesGrid from '@/components/home/FeaturesGrid.astro'
+import Architecture from '@/components/home/Architecture.astro'
+---
+
+<PageLayout 
+  meta={{ 
+    title: 'Home',
+    description: 'Narvana - Self-hosted Platform-as-a-Service with Nix-native builds. Deploy applications with reproducible builds, dual deployment modes, and distributed scheduling.',
+    keywords: ['Narvana', 'PaaS', 'self-hosted', 'Nix', 'Podman', 'reproducible builds', 'container orchestration', 'gRPC', 'distributed systems', 'deployment platform']
+  }} 
+  highlightColor='#659EB9'
+>
+  <main class='flex w-full flex-col items-center'>
+    <Hero />
+    
+    <div id='content' class='animate flex flex-col gap-y-16 md:w-4/5 lg:w-5/6 max-w-7xl'>
+      <FeaturesGrid />
+      <Architecture />
+    </div>
+    
+    <Quote class='mt-12' />
+  </main>
+</PageLayout>

@@ -1,0 +1,75 @@
+---
+title: 'Deploy Service'
+description: 'Trigger a deployment for a specific service'
+endpoint: '/v1/apps/\{appID\}/services/\{serviceName\}/deploy'
+method: 'POST'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/v1/apps/\{appID\}/services/\{serviceName\}/deploy"
+  description="Trigger a new deployment for a specific service. This will build and deploy the latest code from the configured Git repository."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+| `serviceName` | string | Service name |
+
+## Request Body (Optional)
+
+```json
+{
+  "gitCommit": "abc123def456",
+  "force": false
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `gitCommit` | string | No | Specific commit SHA to deploy (default: latest) |
+| `force` | boolean | No | Force deployment even if no changes detected |
+
+## Response (201 Created)
+
+```json
+{
+  "id": "dep_xyz123",
+  "appID": "app_abc123",
+  "serviceName": "web",
+  "status": "pending",
+  "gitCommit": "abc123def456",
+  "buildID": "build_789",
+  "createdAt": "2024-01-17T10:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X POST http://localhost:8080/api/v1/apps/app_abc123/services/web/deploy \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+### With Specific Commit
+
+```bash
+curl -X POST http://localhost:8080/api/v1/apps/app_abc123/services/web/deploy \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "gitCommit": "abc123def456"
+  }'
+```
+

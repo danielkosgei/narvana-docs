@@ -1,0 +1,63 @@
+---
+title: 'Update Service'
+description: 'Update an existing service configuration'
+endpoint: '/v1/apps/\{appID\}/services/\{serviceName\}'
+method: 'PATCH'
+auth: true
+order: 4
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="PATCH"
+  path="/v1/apps/\{appID\}/services/\{serviceName\}"
+  description="Update service configuration. Changes require redeployment to take effect."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+| `serviceName` | string | Service name |
+
+## Request Body
+
+```json
+{
+  "gitBranch": "develop",
+  "resourceTier": "medium",
+  "env": {
+    "NODE_ENV": "staging"
+  }
+}
+```
+
+## Response (200 OK)
+
+```json
+{
+  "name": "web",
+  "appID": "app_abc123",
+  "buildStrategy": "auto-node",
+  "gitURL": "https://github.com/user/repo.git",
+  "gitBranch": "develop",
+  "resourceTier": "medium",
+  "updatedAt": "2024-01-17T15:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceTier": "medium"
+  }'
+```
+

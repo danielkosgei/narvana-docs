@@ -1,0 +1,63 @@
+---
+title: 'Get Node'
+description: 'Retrieve details of a specific node'
+endpoint: '/v1/nodes/\{nodeID\}'
+method: 'GET'
+auth: true
+order: 4
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/nodes/\{nodeID\}"
+  description="Retrieve detailed information about a specific compute node."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `nodeID` | string | Unique node identifier |
+
+## Response (200 OK)
+
+```json
+{
+  "id": "node_001",
+  "hostname": "node-1.example.com",
+  "status": "online",
+  "capacity": {
+    "cpu": 8,
+    "memory": 16384
+  },
+  "available": {
+    "cpu": 4,
+    "memory": 8192
+  },
+  "labels": {
+    "region": "us-west",
+    "zone": "a"
+  },
+  "deployments": [
+    {
+      "id": "dep_xyz123",
+      "serviceName": "web",
+      "appID": "app_abc123"
+    }
+  ],
+  "lastHeartbeat": "2024-01-17T10:00:00Z",
+  "createdAt": "2024-01-15T08:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/nodes/node_001
+```
+

@@ -1,0 +1,89 @@
+---
+title: 'Create Service'
+description: 'Create a new service within an application'
+endpoint: '/v1/apps/\{appID\}/services'
+method: 'POST'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/v1/apps/\{appID\}/services"
+  description="Create a new service within an application. Services represent deployable units with their own build configuration."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+
+## Request Body
+
+```json
+{
+  "name": "web",
+  "buildStrategy": "auto-node",
+  "gitURL": "https://github.com/user/repo.git",
+  "gitBranch": "main",
+  "gitPath": "./",
+  "resourceTier": "small",
+  "env": {
+    "NODE_ENV": "production",
+    "PORT": "3000"
+  },
+  "secrets": ["db-password", "api-key"],
+  "domains": ["example.com", "www.example.com"]
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Service name (unique within app) |
+| `buildStrategy` | string | Yes | Build strategy (flake, auto-go, auto-rust, auto-node, auto-python, auto-database, dockerfile, nixpacks) |
+| `gitURL` | string | Yes | Git repository URL |
+| `gitBranch` | string | No | Git branch (default: main) |
+| `gitPath` | string | No | Path within repository (default: ./) |
+| `resourceTier` | string | No | Resource tier (nano, small, medium, large, xlarge) |
+| `env` | object | No | Environment variables |
+| `secrets` | array | No | Secret names to inject |
+| `domains` | array | No | Custom domains |
+
+## Response (201 Created)
+
+```json
+{
+  "name": "web",
+  "appID": "app_abc123",
+  "buildStrategy": "auto-node",
+  "gitURL": "https://github.com/user/repo.git",
+  "gitBranch": "main",
+  "resourceTier": "small",
+  "status": "pending",
+  "createdAt": "2024-01-17T10:00:00Z",
+  "updatedAt": "2024-01-17T10:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X POST http://localhost:8080/api/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "buildStrategy": "auto-node",
+    "gitURL": "https://github.com/user/repo.git",
+    "gitBranch": "main",
+    "resourceTier": "small"
+  }'
+```
+

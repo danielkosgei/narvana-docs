@@ -1,0 +1,461 @@
+---
+title: 'Error Codes Reference'
+description: 'Complete reference of all API error codes and troubleshooting tips'
+endpoint: '/api/errors'
+method: 'GET'
+auth: false
+order: 100
+publishDate: 2024-01-17
+---
+
+# Error Codes Reference
+
+This page provides a comprehensive reference of all error codes returned by the Narvana API, along with their meanings and troubleshooting tips.
+
+## Error Response Format
+
+All API errors follow a consistent JSON format:
+
+```json
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable error message",
+    "details": [
+      {
+        "field": "fieldName",
+        "message": "Field-specific error message"
+      }
+    ]
+  }
+}
+```
+
+## Authentication Errors
+
+### INVALID_CREDENTIALS
+**HTTP Status:** 401 Unauthorized
+
+The provided email or password is incorrect.
+
+**Troubleshooting:**
+- Verify email and password are correct
+- Check for typos or extra spaces
+- Ensure caps lock is not enabled
+- Try password reset if forgotten
+
+### TOKEN_EXPIRED
+**HTTP Status:** 401 Unauthorized
+
+The JWT token has expired and is no longer valid.
+
+**Troubleshooting:**
+- Login again to obtain a new token
+- Implement token refresh mechanism
+- Check token expiration time (24 hours)
+
+### TOKEN_INVALID
+**HTTP Status:** 401 Unauthorized
+
+The JWT token is malformed or invalid.
+
+**Troubleshooting:**
+- Ensure token is properly formatted
+- Check for token corruption during storage
+- Verify token hasn't been modified
+- Login again to obtain a new token
+
+### UNAUTHORIZED
+**HTTP Status:** 401 Unauthorized
+
+Authentication is required but not provided.
+
+**Troubleshooting:**
+- Include Authorization header with Bearer token
+- Verify token is being sent correctly
+- Check API endpoint requires authentication
+
+### FORBIDDEN
+**HTTP Status:** 403 Forbidden
+
+The authenticated user doesn't have permission for this action.
+
+**Troubleshooting:**
+- Verify user has required role (admin, user)
+- Check organization membership
+- Ensure user owns the resource
+
+## Registration Errors
+
+### REGISTRATION_DISABLED
+**HTTP Status:** 403 Forbidden
+
+User registration is currently disabled by system administrators.
+
+**Troubleshooting:**
+- Contact system administrator
+- Check if invite-only mode is enabled
+- Use invitation code if available
+
+### SYSTEM_NOT_INITIALIZED
+**HTTP Status:** 412 Precondition Failed
+
+The system hasn't been initialized with an admin user yet.
+
+**Troubleshooting:**
+- Use `/auth/setup` endpoint to create first admin user
+- Verify database is accessible
+- Check system logs for initialization errors
+
+### ALREADY_INITIALIZED
+**HTTP Status:** 409 Conflict
+
+Attempted to use `/auth/setup` when system is already initialized.
+
+**Troubleshooting:**
+- Use `/auth/register` or `/auth/login` instead
+- System already has admin user
+- Cannot re-initialize system
+
+### EMAIL_EXISTS
+**HTTP Status:** 409 Conflict
+
+An account with this email address already exists.
+
+**Troubleshooting:**
+- Use a different email address
+- Try logging in if you already have an account
+- Use password reset if you forgot credentials
+
+### INVALID_INVITE_CODE
+**HTTP Status:** 403 Forbidden
+
+The provided invitation code is invalid or has expired.
+
+**Troubleshooting:**
+- Verify invitation code is correct
+- Check if code has expired
+- Request new invitation code
+- Contact administrator
+
+## Validation Errors
+
+### VALIDATION_ERROR
+**HTTP Status:** 400 Bad Request
+
+One or more request parameters failed validation.
+
+**Troubleshooting:**
+- Check `details` array for specific field errors
+- Verify all required fields are provided
+- Ensure field formats are correct
+- Check field length constraints
+
+### INVALID_JSON
+**HTTP Status:** 400 Bad Request
+
+The request body contains invalid JSON.
+
+**Troubleshooting:**
+- Verify JSON syntax is correct
+- Check for missing commas or brackets
+- Use JSON validator tool
+- Ensure Content-Type header is set
+
+## Resource Errors
+
+### APP_NOT_FOUND
+**HTTP Status:** 404 Not Found
+
+The requested application doesn't exist or you don't have access.
+
+**Troubleshooting:**
+- Verify application ID is correct
+- Check if application was deleted
+- Ensure you have access to the application
+- Verify organization membership
+
+### APP_EXISTS
+**HTTP Status:** 409 Conflict
+
+An application with this name already exists in your organization.
+
+**Troubleshooting:**
+- Choose a different application name
+- Check existing applications
+- Delete old application if no longer needed
+
+### APP_HAS_RUNNING_SERVICES
+**HTTP Status:** 409 Conflict
+
+Cannot delete application with running services.
+
+**Troubleshooting:**
+- Stop all services first
+- Delete services individually
+- Wait for deployments to complete
+
+### SERVICE_NOT_FOUND
+**HTTP Status:** 404 Not Found
+
+The requested service doesn't exist.
+
+**Troubleshooting:**
+- Verify service name is correct
+- Check if service was deleted
+- Ensure application ID is correct
+
+### SERVICE_EXISTS
+**HTTP Status:** 409 Conflict
+
+A service with this name already exists in the application.
+
+**Troubleshooting:**
+- Choose a different service name
+- Check existing services
+- Delete old service if no longer needed
+
+### DEPLOYMENT_NOT_FOUND
+**HTTP Status:** 404 Not Found
+
+The requested deployment doesn't exist.
+
+**Troubleshooting:**
+- Verify deployment ID is correct
+- Check if deployment was deleted
+- Ensure you have access
+
+### BUILD_NOT_FOUND
+**HTTP Status:** 404 Not Found
+
+The requested build doesn't exist.
+
+**Troubleshooting:**
+- Verify build ID is correct
+- Check if build was deleted
+- Ensure you have access
+
+### NODE_NOT_FOUND
+**HTTP Status:** 404 Not Found
+
+The requested node doesn't exist.
+
+**Troubleshooting:**
+- Verify node ID is correct
+- Check if node was unregistered
+- Ensure node is online
+
+### ORG_NOT_FOUND
+**HTTP Status:** 404 Not Found
+
+The requested organization doesn't exist.
+
+**Troubleshooting:**
+- Verify organization ID is correct
+- Check if organization was deleted
+- Ensure you have access
+
+## Build and Deployment Errors
+
+### BUILD_FAILED
+**HTTP Status:** 422 Unprocessable Entity
+
+The build process failed.
+
+**Troubleshooting:**
+- Check build logs for specific errors
+- Verify Git repository is accessible
+- Check build strategy is correct
+- Ensure dependencies are available
+- Verify Nix expressions are valid
+
+### DEPLOYMENT_FAILED
+**HTTP Status:** 422 Unprocessable Entity
+
+The deployment process failed.
+
+**Troubleshooting:**
+- Check deployment logs
+- Verify build completed successfully
+- Check node availability
+- Verify resource requirements
+- Check for port conflicts
+
+### GIT_CLONE_FAILED
+**HTTP Status:** 422 Unprocessable Entity
+
+Failed to clone Git repository.
+
+**Troubleshooting:**
+- Verify Git URL is correct
+- Check repository is accessible
+- Verify authentication if private repo
+- Check network connectivity
+- Ensure branch exists
+
+### INSUFFICIENT_RESOURCES
+**HTTP Status:** 422 Unprocessable Entity
+
+No nodes have sufficient resources for deployment.
+
+**Troubleshooting:**
+- Check node availability
+- Reduce resource requirements
+- Add more nodes to cluster
+- Stop unused deployments
+- Check resource tier settings
+
+## Rate Limiting Errors
+
+### RATE_LIMIT_EXCEEDED
+**HTTP Status:** 429 Too Many Requests
+
+Too many requests in a short time period.
+
+**Troubleshooting:**
+- Wait before retrying
+- Check rate limit headers
+- Implement exponential backoff
+- Reduce request frequency
+- Contact support for higher limits
+
+## Server Errors
+
+### INTERNAL_SERVER_ERROR
+**HTTP Status:** 500 Internal Server Error
+
+An unexpected error occurred on the server.
+
+**Troubleshooting:**
+- Retry the request
+- Check system status
+- Contact support if persists
+- Check server logs
+- Verify database connectivity
+
+### SERVICE_UNAVAILABLE
+**HTTP Status:** 503 Service Unavailable
+
+The service is temporarily unavailable.
+
+**Troubleshooting:**
+- Wait and retry
+- Check system status
+- Verify maintenance window
+- Contact support if extended
+
+## Database Errors
+
+### DATABASE_ERROR
+**HTTP Status:** 500 Internal Server Error
+
+A database operation failed.
+
+**Troubleshooting:**
+- Retry the request
+- Check database connectivity
+- Verify database is running
+- Check database logs
+- Contact administrator
+
+## Node Agent Errors
+
+### NODE_OFFLINE
+**HTTP Status:** 503 Service Unavailable
+
+The target node is offline or unreachable.
+
+**Troubleshooting:**
+- Check node status
+- Verify node agent is running
+- Check network connectivity
+- Review node logs
+- Restart node agent if needed
+
+### NODE_REGISTRATION_FAILED
+**HTTP Status:** 422 Unprocessable Entity
+
+Failed to register node with control plane.
+
+**Troubleshooting:**
+- Verify control plane URL is correct
+- Check authentication token
+- Verify network connectivity
+- Check node agent logs
+- Ensure node meets requirements
+
+## Best Practices for Error Handling
+
+### 1. Always Check Status Codes
+
+```javascript
+const response = await fetch(url, options);
+
+if (!response.ok) {
+  const error = await response.json();
+  console.error(`Error ${response.status}:`, error.error.message);
+  // Handle error appropriately
+}
+```
+
+### 2. Implement Retry Logic
+
+```javascript
+async function fetchWithRetry(url, options, maxRetries = 3) {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const response = await fetch(url, options);
+      if (response.ok) return response;
+      
+      if (response.status === 429) {
+        // Rate limited, wait before retry
+        await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+        continue;
+      }
+      
+      // Don't retry client errors (4xx except 429)
+      if (response.status >= 400 && response.status < 500) {
+        throw new Error(await response.text());
+      }
+    } catch (error) {
+      if (i === maxRetries - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+    }
+  }
+}
+```
+
+### 3. Display User-Friendly Messages
+
+```javascript
+function getErrorMessage(errorCode) {
+  const messages = {
+    'INVALID_CREDENTIALS': 'Invalid email or password. Please try again.',
+    'EMAIL_EXISTS': 'This email is already registered. Try logging in instead.',
+    'RATE_LIMIT_EXCEEDED': 'Too many requests. Please wait a moment and try again.',
+    'INTERNAL_SERVER_ERROR': 'Something went wrong. Please try again later.'
+  };
+  
+  return messages[errorCode] || 'An unexpected error occurred.';
+}
+```
+
+### 4. Log Errors for Debugging
+
+```javascript
+function logError(error, context) {
+  console.error('API Error:', {
+    code: error.error?.code,
+    message: error.error?.message,
+    context,
+    timestamp: new Date().toISOString()
+  });
+}
+```
+
+## Related Resources
+
+- [API Overview](/api) - Getting started with the API
+- [Authentication](/api/authentication/login) - Authentication endpoints
+- [Data Models](/api/models) - Schema definitions
+

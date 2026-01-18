@@ -1,0 +1,480 @@
+---
+title: 'Quick Start Guide'
+description: 'Deploy your first application on Narvana in minutes'
+category: 'getting-started'
+order: 3
+publishDate: 2025-01-17
+---
+
+import { Steps, Aside, Tabs, TabItem } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+This guide will walk you through deploying your first application on Narvana. We'll create a simple web service, configure it, and deploy it to your Narvana cluster.
+
+<Aside type='note'>
+This guide assumes you have already [installed Narvana](/docs/getting-started/installation) and have the control plane and at least one node agent running.
+</Aside>
+
+## Prerequisites
+
+- Narvana control plane running and accessible
+- At least one node agent registered
+- `curl` or similar HTTP client installed
+- A sample application to deploy (we'll provide examples)
+
+## Step 1: Set Up Authentication
+
+First, let's create a user account and get an authentication token.
+
+<Steps>
+
+1. **Check if Registration is Enabled**
+
+   ```bash
+   curl http://localhost:8080/auth/can-register
+   ```
+
+   If this returns `{"canRegister": false}`, you need to run the setup command first:
+
+   ```bash
+   curl -X POST http://localhost:8080/auth/setup \
+     -H "Content-Type: application/json" \
+     -d '{
+       "email": "admin@example.com",
+       "password": "secure-password-here",
+       "username": "admin"
+     }'
+   ```
+
+2. **Register a User**
+
+   ```bash
+   curl -X POST http://localhost:8080/auth/register \
+     -H "Content-Type: application/json" \
+     -d '{
+       "email": "user@example.com",
+       "password": "your-secure-password",
+       "username": "myuser"
+     }'
+   ```
+
+3. **Log In and Get a Token**
+
+   ```bash
+   curl -X POST http://localhost:8080/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{
+       "email": "user@example.com",
+       "password": "your-secure-password"
+     }'
+   ```
+
+   This will return a JWT token. Save it for use in subsequent requests:
+
+   ```json
+   {
+     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+     "user": {
+       "id": "user-123",
+       "email": "user@example.com",
+       "username": "myuser"
+     }
+   }
+   ```
+
+4. **Set the Token as an Environment Variable**
+
+   ```bash
+   export NARVANA_TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   ```
+
+</Steps>
+
+<Aside type='tip'>
+For easier API interaction, consider using the Narvana CLI (coming soon) or create a shell alias:
+```bash
+alias narvana='curl -H "Authorization: Bearer $NARVANA_TOKEN"'
+```
+</Aside>
+
+## Step 2: Create an Application
+
+Applications in Narvana are logical groupings of services. Let's create one for our demo.
+
+```bash
+curl -X POST http://localhost:8080/v1/apps \
+  -H "Authorization: Bearer $NARVANA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "hello-world",
+    "description": "My first Narvana application"
+  }'
+```
+
+Response:
+
+```json
+{
+  "id": "app-abc123",
+  "name": "hello-world",
+  "description": "My first Narvana application",
+  "createdAt": "2025-01-17T10:00:00Z"
+}
+```
+
+Save the application ID for the next steps:
+
+```bash
+export APP_ID="app-abc123"
+```
+
+## Step 3: Create a Service
+
+Now let's create a service within our application. We'll deploy a simple Go web server.
+
+### Option A: Using Auto-Detection (Go)
+
+Create a service that will automatically detect and build a Go application:
+
+```bash
+curl -X POST http://localhost:8080/v1/apps/$APP_ID/services \
+  -H "Authorization: Bearer $NARVANA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "gitUrl": "https://github.com/example/hello-go.git",
+    "gitBranch": "main",
+    "buildStrategy": "auto-go",
+    "resourceTier": "small",
+    "env": {
+      "PORT": "8080"
+    },
+    "ports": [
+      {
+        "containerPort": 8080,
+        "protocol": "http"
+      }
+    ]
+  }'
+```
+
+### Option B: Using a Nix Flake
+
+If your repository has a `flake.nix`, use the flake strategy:
+
+```bash
+curl -X POST http://localhost:8080/v1/apps/$APP_ID/services \
+  -H "Authorization: Bearer $NARVANA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "gitUrl": "https://github.com/example/hello-nix.git",
+    "gitBranch": "main",
+    "buildStrategy": "flake",
+    "flakeAttr": "packages.x86_64-linux.default",
+    "resourceTier": "small",
+    "env": {
+      "PORT": "8080"
+    },
+    "ports": [
+      {
+        "containerPort": 8080,
+        "protocol": "http"
+      }
+    ]
+  }'
+```
+
+### Option C: Using a Dockerfile
+
+If you have an existing Dockerfile:
+
+```bash
+curl -X POST http://localhost:8080/v1/apps/$APP_ID/services \
+  -H "Authorization: Bearer $NARVANA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "gitUrl": "https://github.com/example/hello-docker.git",
+    "gitBranch": "main",
+    "buildStrategy": "dockerfile",
+    "dockerfilePath": "Dockerfile",
+    "resourceTier": "small",
+    "env": {
+      "PORT": "8080"
+    },
+    "ports": [
+      {
+        "containerPort": 8080,
+        "protocol": "http"
+      }
+    ]
+  }'
+```
+
+Response:
+
+```json
+{
+  "id": "svc-xyz789",
+  "name": "web",
+  "appId": "app-abc123",
+  "buildStrategy": "auto-go",
+  "resourceTier": "small",
+  "status": "created",
+  "createdAt": "2025-01-17T10:05:00Z"
+}
+```
+
+Save the service name:
+
+```bash
+export SERVICE_NAME="web"
+```
+
+## Step 4: Deploy the Service
+
+Now let's trigger a deployment:
+
+```bash
+curl -X POST http://localhost:8080/v1/apps/$APP_ID/services/$SERVICE_NAME/deploy \
+  -H "Authorization: Bearer $NARVANA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "gitCommit": "HEAD"
+  }'
+```
+
+Response:
+
+```json
+{
+  "deploymentId": "dep-def456",
+  "status": "pending",
+  "buildId": "build-ghi789",
+  "createdAt": "2025-01-17T10:10:00Z"
+}
+```
+
+## Step 5: Monitor the Deployment
+
+Watch the deployment progress:
+
+```bash
+export DEPLOYMENT_ID="dep-def456"
+
+# Check deployment status
+curl http://localhost:8080/v1/deployments/$DEPLOYMENT_ID \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+```
+
+The deployment goes through several phases:
+
+1. **Pending**: Deployment created, waiting for build
+2. **Building**: Nix is building your application
+3. **Scheduled**: Build complete, waiting for node assignment
+4. **Deploying**: Being deployed to a node
+5. **Running**: Successfully deployed and running
+6. **Failed**: Deployment failed (check logs)
+
+<Aside type='tip'>
+You can also check the build status separately:
+```bash
+export BUILD_ID="build-ghi789"
+curl http://localhost:8080/v1/builds/$BUILD_ID \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+```
+</Aside>
+
+## Step 6: Access Your Application
+
+Once the deployment status is "running", you can access your application.
+
+### Get the Service URL
+
+```bash
+curl http://localhost:8080/v1/apps/$APP_ID/services/$SERVICE_NAME \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+```
+
+Look for the `url` field in the response:
+
+```json
+{
+  "id": "svc-xyz789",
+  "name": "web",
+  "url": "https://web-hello-world.narvana.example.com",
+  "status": "running",
+  ...
+}
+```
+
+### Test Your Application
+
+```bash
+curl https://web-hello-world.narvana.example.com
+```
+
+You should see your application's response!
+
+## Step 7: View Logs (Optional)
+
+To debug or monitor your application, you can view logs:
+
+```bash
+# Get deployment logs
+curl http://localhost:8080/v1/deployments/$DEPLOYMENT_ID/logs \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# Get build logs
+curl http://localhost:8080/v1/builds/$BUILD_ID/logs \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+```
+
+## Example Application
+
+Here's a complete example Go application you can use to test:
+
+<Tabs>
+<TabItem label='main.go'>
+```go
+package main
+
+import (
+    "fmt"
+    "log"
+    "net/http"
+    "os"
+)
+
+func main() {
+    port := os.Getenv("PORT")
+    if port == "" {
+        port = "8080"
+    }
+
+    http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+        fmt.Fprintf(w, "Hello from Narvana! 🚀\n")
+    })
+
+    http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+        w.WriteHeader(http.StatusOK)
+        fmt.Fprintf(w, "OK\n")
+    })
+
+    log.Printf("Server starting on port %s", port)
+    if err := http.ListenAndServe(":"+port, nil); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+</TabItem>
+<TabItem label='go.mod'>
+```go
+module github.com/example/hello-go
+
+go 1.21
+```
+</TabItem>
+</Tabs>
+
+Push this to a Git repository and use it with the `auto-go` build strategy!
+
+## Adding a Database
+
+Many applications need a database. Let's add PostgreSQL:
+
+```bash
+curl -X POST http://localhost:8080/v1/apps/$APP_ID/services \
+  -H "Authorization: Bearer $NARVANA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "postgres",
+    "buildStrategy": "auto-database",
+    "databaseType": "postgresql",
+    "databaseVersion": "15",
+    "resourceTier": "small",
+    "env": {
+      "POSTGRES_PASSWORD": "secure-password",
+      "POSTGRES_DB": "myapp"
+    }
+  }'
+```
+
+Then deploy it:
+
+```bash
+curl -X POST http://localhost:8080/v1/apps/$APP_ID/services/postgres/deploy \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+```
+
+The database will be accessible to other services in the same app via the connection string in the environment variable `DATABASE_URL`.
+
+## Common Commands Reference
+
+Here's a quick reference of common operations:
+
+```bash
+# List all applications
+curl http://localhost:8080/v1/apps \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# List services in an app
+curl http://localhost:8080/v1/apps/$APP_ID/services \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# List all deployments
+curl http://localhost:8080/v1/deployments \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# Get deployment details
+curl http://localhost:8080/v1/deployments/$DEPLOYMENT_ID \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# Rollback a deployment
+curl -X POST http://localhost:8080/v1/deployments/$DEPLOYMENT_ID/rollback \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# Delete a service
+curl -X DELETE http://localhost:8080/v1/apps/$APP_ID/services/$SERVICE_NAME \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+
+# Delete an application
+curl -X DELETE http://localhost:8080/v1/apps/$APP_ID \
+  -H "Authorization: Bearer $NARVANA_TOKEN"
+```
+
+## Troubleshooting
+
+### Deployment Stuck in "Pending"
+
+- Check that at least one node agent is connected
+- Verify the node has sufficient resources
+- Check control plane logs for scheduling errors
+
+### Build Failures
+
+- Verify your Git repository is accessible
+- Check that the build strategy matches your project
+- Review build logs for specific errors
+- Ensure all dependencies are specified correctly
+
+### Service Not Accessible
+
+- Verify the deployment status is "running"
+- Check that ports are configured correctly
+- Ensure your DNS is pointing to the control plane
+- Review node agent logs for container errors
+
+## Next Steps
+
+Congratulations! You've deployed your first application on Narvana. Here's what to explore next:
+
+- **[Core Concepts](/docs/getting-started/core-concepts)**: Understand apps, services, and deployments in depth
+- **[Build Strategies](/docs/user-guide/build-strategies)**: Learn about all available build strategies
+- **[Resource Management](/docs/user-guide/resource-management)**: Configure CPU and memory for your services
+- **[Secrets Management](/docs/user-guide/secrets-management)**: Securely manage sensitive configuration
+- **[Custom Domains](/docs/user-guide/custom-domains)**: Set up custom domains for your applications
+- **[API Reference](/api)**: Explore the complete API documentation
+
+For production deployments, see the [Production Best Practices](/docs/user-guide/production-deployment) guide.

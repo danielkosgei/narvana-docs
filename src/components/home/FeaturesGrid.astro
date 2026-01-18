@@ -1,0 +1,56 @@
+---
+const features = [
+  {
+    title: 'Nix-Native Builds',
+    description: 'Leverage Nix for reproducible, deterministic builds with automatic dependency management and binary caching via Attic.'
+  },
+  {
+    title: 'Dual Build Modes',
+    description: 'Choose between OCI container mode or Pure Nix mode for deployments, giving you flexibility in how you run your applications.'
+  },
+  {
+    title: 'Multi-Tenancy',
+    description: 'Built-in organization and user management with JWT authentication, allowing multiple teams to share infrastructure securely.'
+  },
+  {
+    title: 'Distributed Scheduling',
+    description: 'Intelligent placement algorithm with cache locality optimization ensures efficient resource utilization across your node cluster.'
+  },
+  {
+    title: 'gRPC Communication',
+    description: 'Bidirectional streaming between control plane and node agents provides real-time updates and efficient communication.'
+  },
+  {
+    title: 'Binary Caching',
+    description: 'Integrated Attic binary cache dramatically speeds up builds by reusing previously built artifacts across deployments.'
+  },
+  {
+    title: 'Secrets Management',
+    description: 'SOPS-based encryption with age keys ensures your secrets are encrypted at rest and securely injected at deployment time.'
+  },
+  {
+    title: 'Database Support',
+    description: 'First-class support for PostgreSQL, MySQL, MariaDB, MongoDB, Redis, and SQLite with automatic provisioning and connection strings.'
+  }
+]
+---
+
+<section class='animate mb-16' id='features' aria-labelledby='features-heading'>
+  <div class='mb-12 text-center'>
+    <h2 id='features-heading' class='text-3xl font-bold sm:text-4xl mb-3'>Key Features</h2>
+    <p class='text-muted-foreground text-lg'>Everything you need for a modern self-hosted PaaS</p>
+  </div>
+  
+  <div class='space-y-4' role='list'>
+    {features.map((feature) => (
+      <div class='group rounded-lg border-l-4 border-primary/20 bg-card/50 p-6 transition-all hover:border-primary/60 hover:bg-card hover:shadow-sm'>
+        <h3 class='text-lg font-semibold mb-2 group-hover:text-primary transition-colors'>
+          {feature.title}
+        </h3>
+        <p class='text-muted-foreground leading-relaxed'>
+          {feature.description}
+        </p>
+      </div>
+    ))}
+  </div>
+</section>

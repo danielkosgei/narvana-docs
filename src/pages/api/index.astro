@@ -1,0 +1,101 @@
+---
+import { Button } from 'astro-pure/user'
+import { cn } from 'astro-pure/utils'
+import PageLayout from '@/layouts/BaseLayout.astro'
+import Breadcrumb from '@/components/Breadcrumb.astro'
+import { integ } from '@/site-config'
+
+import APIContents from './APIContents.astro'
+
+const meta = {
+  title: 'API Reference',
+  description: 'Complete API reference for Narvana control plane REST API - authentication, applications, services, deployments, and more.',
+  keywords: ['Narvana API', 'REST API', 'API documentation', 'API reference', 'authentication API', 'deployment API', 'gRPC', 'control plane API']
+}
+
+const breadcrumbItems = [{ label: 'Home', href: '/' }, { label: 'API' }]
+---
+
+<PageLayout {meta}>
+  <Button title='Back' href='/' variant='back' />
+  <main class='mt-6 lg:mt-10'>
+    <div id='content-header' class='animate'>
+      <Breadcrumb items={breadcrumbItems} />
+      <h1 class='mb-6 text-3xl font-medium'>Narvana API Reference</h1>
+    </div>
+
+    <div id='content' class={cn('animate mt-8 max-w-none md:min-w-[45ch]', integ.typography.class)}>
+      <p class='text-lg text-muted-foreground mb-6'>
+        Complete API reference for interacting with the Narvana control plane. Learn how to authenticate, 
+        manage applications, deploy services, and more.
+      </p>
+
+      <div class='grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-8'>
+        <a href='/api/index' class='block p-6 rounded-lg border bg-card hover:shadow-md transition-shadow'>
+          <h3 class='text-lg font-medium mb-2'>Getting Started</h3>
+          <p class='text-sm text-muted-foreground'>
+            Learn the basics of the Narvana API including authentication, base URLs, and common patterns.
+          </p>
+        </a>
+
+        <a href='/api/authentication/login' class='block p-6 rounded-lg border bg-card hover:shadow-md transition-shadow'>
+          <h3 class='text-lg font-medium mb-2'>Authentication</h3>
+          <p class='text-sm text-muted-foreground'>
+            Authenticate users and obtain JWT tokens for accessing protected endpoints.
+          </p>
+        </a>
+
+        <a href='/api/applications/list' class='block p-6 rounded-lg border bg-card hover:shadow-md transition-shadow'>
+          <h3 class='text-lg font-medium mb-2'>Applications</h3>
+          <p class='text-sm text-muted-foreground'>
+            Create and manage applications that contain your deployable services.
+          </p>
+        </a>
+
+        <a href='/api/services/list' class='block p-6 rounded-lg border bg-card hover:shadow-md transition-shadow'>
+          <h3 class='text-lg font-medium mb-2'>Services</h3>
+          <p class='text-sm text-muted-foreground'>
+            Configure and deploy services with various build strategies and resource tiers.
+          </p>
+        </a>
+
+        <a href='/api/deployments/deploy-service' class='block p-6 rounded-lg border bg-card hover:shadow-md transition-shadow'>
+          <h3 class='text-lg font-medium mb-2'>Deployments</h3>
+          <p class='text-sm text-muted-foreground'>
+            Trigger deployments, monitor status, and rollback to previous versions.
+          </p>
+        </a>
+
+        <a href='/api/errors' class='block p-6 rounded-lg border bg-card hover:shadow-md transition-shadow'>
+          <h3 class='text-lg font-medium mb-2'>Error Codes</h3>
+          <p class='text-sm text-muted-foreground'>
+            Complete reference of error codes with troubleshooting tips.
+          </p>
+        </a>
+      </div>
+
+      <h2 class='text-xl font-medium mb-4'>All Endpoints</h2>
+      <APIContents title={false} />
+
+      <h2 class='text-xl font-medium mt-8 mb-4'>Additional Resources</h2>
+      <ul class='space-y-2'>
+        <li>
+          <a href='/docs/user-guide/authentication' class='text-primary hover:underline'>
+            User Guide - Learn how to use Narvana
+          </a>
+        </li>
+        <li>
+          <a href='/docs/developer-guide/architecture-overview' class='text-primary hover:underline'>
+            Developer Guide - Contribute to Narvana
+          </a>
+        </li>
+        <li>
+          <a href='https://github.com/narvanalabs/control-plane/issues' target='_blank' class='text-primary hover:underline'>
+            GitHub Issues - Report bugs or request features
+          </a>
+        </li>
+      </ul>
+    </div>
+  </main>
+</PageLayout>
+

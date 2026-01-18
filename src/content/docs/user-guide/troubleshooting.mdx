@@ -1,0 +1,789 @@
+---
+title: 'Troubleshooting'
+description: 'Common issues and solutions for Narvana deployments'
+category: 'user-guide'
+order: 9
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Overview
+
+This guide covers common issues you might encounter when using Narvana and how to resolve them. Issues are organized by category for easy navigation.
+
+## Deployment Issues
+
+### Deployment Stuck in "Pending" State
+
+**Symptoms:**
+- Deployment status remains "pending" for extended period
+- No build logs appear
+- Service never starts
+
+**Possible Causes:**
+
+1. **No available build workers**
+
+Check build worker status:
+```bash
+curl -X GET https://your-narvana-instance.com/v1/builds/workers \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Solution: Wait for workers to become available or add more build workers.
+
+2. **Resource constraints**
+
+Check if nodes have sufficient resources:
+```bash
+curl -X GET https://your-narvana-instance.com/v1/nodes \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Solution: Add more nodes or reduce resource requirements.
+
+3. **Queue backlog**
+
+Check deployment queue:
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments?status=pending \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Solution: Wait for queue to clear or cancel unnecessary deployments.
+
+### Deployment Fails During Build
+
+**Symptoms:**
+- Deployment status changes to "failed"
+- Build logs show errors
+- Service never starts
+
+**Common Build Errors:**
+
+#### Dependency Resolution Failures
+
+**Error message:**
+```
+Error: Failed to resolve dependency 'package-name'
+```
+
+**Solutions:**
+1. Check package name spelling
+2. Verify package exists in registry
+3. Check network connectivity
+4. Review dependency version constraints
+
+#### Out of Memory During Build
+
+**Error message:**
+```
+Error: Build killed (OOM)
+```
+
+**Solutions:**
+1. Increase build worker memory
+2. Reduce concurrent builds
+3. Optimize build process
+4. Use incremental builds
+
+#### Git Clone Failures
+
+**Error message:**
+```
+Error: Failed to clone repository
+```
+
+**Solutions:**
+1. Verify Git URL is correct
+2. Check repository is accessible
+3. Verify authentication credentials
+4. Check network connectivity
+
+#### Nix Build Failures
+
+**Error message:**
+```
+Error: Nix build failed
+```
+
+**Solutions:**
+1. Check build logs for specific error
+2. Verify flake.nix syntax
+3. Test build locally: `nix build`
+4. Check Nix cache availability
+
+### Deployment Fails During Container Start
+
+**Symptoms:**
+- Build succeeds but deployment fails
+- Container starts then immediately exits
+- Health checks fail
+
+**Common Causes:**
+
+#### Port Binding Issues
+
+**Error message:**
+```
+Error: Address already in use
+```
+
+**Solutions:**
+1. Check if port is already bound
+2. Verify PORT environment variable
+3. Use different port
+4. Check for port conflicts
+
+#### Missing Environment Variables
+
+**Error message:**
+```
+Error: Required environment variable not set
+```
+
+**Solutions:**
+1. Check service configuration
+2. Verify all required env vars are set
+3. Check secret references are correct
+4. Review application requirements
+
+#### Permission Denied
+
+**Error message:**
+```
+Error: Permission denied
+```
+
+**Solutions:**
+1. Check file permissions in container
+2. Verify user/group settings
+3. Check volume mount permissions
+4. Review security context
+
+#### Application Crashes on Startup
+
+**Error message:**
+```
+Error: Application exited with code 1
+```
+
+**Solutions:**
+1. Check application logs
+2. Verify dependencies are available
+3. Check database connectivity
+4. Review startup command
+
+## Build Issues
+
+### Build Strategy Not Detected
+
+**Symptoms:**
+- Auto-detection fails
+- Wrong build strategy selected
+- Build fails with unexpected errors
+
+**Solutions:**
+
+1. **Verify required files exist:**
+   - Go: `go.mod`
+   - Rust: `Cargo.toml`
+   - Node.js: `package.json`
+   - Python: `requirements.txt` or `pyproject.toml`
+
+2. **Check file locations:**
+   - Files must be in repository root or specified `gitPath`
+
+3. **Specify strategy explicitly:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "buildStrategy": "auto-node"
+  }'
+```
+
+4. **Use fallback strategy:**
+   - Try `nixpacks` as a fallback
+   - Or use `dockerfile` if you have one
+
+### Slow Build Times
+
+**Symptoms:**
+- Builds take longer than expected
+- Timeout errors
+- Resource exhaustion
+
+**Solutions:**
+
+1. **Check cache status:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/builds/bld_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Verify binary cache is working:**
+   - Check Attic cache connectivity
+   - Verify cache credentials
+   - Check network latency
+
+3. **Optimize build process:**
+   - Reduce dependencies
+   - Use layer caching effectively
+   - Enable parallel builds
+
+4. **Increase build resources:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/settings/build-workers \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resources": {
+      "cpu": "4000m",
+      "memory": "8Gi"
+    }
+  }'
+```
+
+### Build Cache Issues
+
+**Symptoms:**
+- Builds don't use cache
+- Every build starts from scratch
+- Slow build times
+
+**Solutions:**
+
+1. **Verify cache configuration:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/settings/cache \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Check cache connectivity:**
+   - Verify Attic server is reachable
+   - Check authentication credentials
+   - Test cache manually
+
+3. **Clear corrupted cache:**
+```bash
+curl -X POST https://your-narvana-instance.com/v1/builds/bld_abc123/clear-cache \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+4. **Force rebuild:**
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/deploy \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "forceRebuild": true
+  }'
+```
+
+## Node Connectivity Issues
+
+### Node Shows as "Disconnected"
+
+**Symptoms:**
+- Node status is "disconnected"
+- Deployments can't be scheduled to node
+- Node doesn't receive updates
+
+**Solutions:**
+
+1. **Check node agent is running:**
+```bash
+# On the node
+systemctl status narvana-node-agent
+```
+
+2. **Check network connectivity:**
+```bash
+# From node to control plane
+curl https://your-narvana-instance.com/health
+```
+
+3. **Verify gRPC connection:**
+```bash
+# Check node agent logs
+journalctl -u narvana-node-agent -n 100
+```
+
+4. **Check firewall rules:**
+   - Ensure gRPC port is open (default: 50051)
+   - Verify no network policies blocking traffic
+   - Check security groups (if cloud)
+
+5. **Restart node agent:**
+```bash
+systemctl restart narvana-node-agent
+```
+
+### Node Heartbeat Failures
+
+**Symptoms:**
+- Node intermittently disconnects
+- Heartbeat errors in logs
+- Unstable node status
+
+**Solutions:**
+
+1. **Check network stability:**
+   - Test network latency
+   - Check for packet loss
+   - Verify DNS resolution
+
+2. **Adjust heartbeat interval:**
+```bash
+# In node agent config
+HEARTBEAT_INTERVAL=30s
+HEARTBEAT_TIMEOUT=10s
+```
+
+3. **Check system resources:**
+```bash
+# On the node
+top
+df -h
+free -m
+```
+
+4. **Review node agent logs:**
+```bash
+journalctl -u narvana-node-agent -f
+```
+
+### Node Resource Exhaustion
+
+**Symptoms:**
+- Node shows as "unhealthy"
+- Deployments fail on specific node
+- High resource usage
+
+**Solutions:**
+
+1. **Check resource usage:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/nodes/node_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Identify resource-heavy services:**
+```bash
+# On the node
+podman stats
+```
+
+3. **Scale down or remove services:**
+```bash
+curl -X DELETE https://your-narvana-instance.com/v1/deployments/dep_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+4. **Add more nodes:**
+   - Deploy additional node agents
+   - Distribute load across nodes
+
+## Service Runtime Issues
+
+### Service Keeps Restarting
+
+**Symptoms:**
+- Service status cycles between "running" and "starting"
+- Container restarts repeatedly
+- Health checks fail
+
+**Solutions:**
+
+1. **Check application logs:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/logs \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Common causes:**
+   - Application crashes on startup
+   - Health check endpoint not responding
+   - Resource limits too restrictive
+   - Missing dependencies
+
+3. **Increase health check timeout:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "healthCheck": {
+      "path": "/health",
+      "interval": 30,
+      "timeout": 10,
+      "unhealthyThreshold": 5
+    }
+  }'
+```
+
+4. **Increase resource limits:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceTier": "medium"
+  }'
+```
+
+### Service Out of Memory (OOM)
+
+**Symptoms:**
+- Service killed unexpectedly
+- "OOMKilled" in logs
+- Service restarts frequently
+
+**Solutions:**
+
+1. **Check memory usage:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Increase memory limit:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resources": {
+      "memory": "1Gi"
+    }
+  }'
+```
+
+3. **Investigate memory leaks:**
+   - Profile application memory usage
+   - Check for unclosed connections
+   - Review caching strategies
+   - Monitor memory over time
+
+4. **Optimize application:**
+   - Reduce memory footprint
+   - Implement proper cleanup
+   - Use streaming for large data
+   - Configure garbage collection
+
+### Service CPU Throttling
+
+**Symptoms:**
+- Slow response times
+- High latency
+- CPU usage at 100%
+
+**Solutions:**
+
+1. **Check CPU usage:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Increase CPU limit:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resources": {
+      "cpu": "2000m"
+    }
+  }'
+```
+
+3. **Optimize application:**
+   - Profile CPU usage
+   - Optimize hot paths
+   - Use caching
+   - Implement rate limiting
+
+4. **Scale horizontally:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "replicas": 3
+  }'
+```
+
+## Database Issues
+
+### Cannot Connect to Database
+
+**Symptoms:**
+- Connection refused errors
+- Timeout errors
+- Authentication failures
+
+**Solutions:**
+
+1. **Verify database is running:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/postgres \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Check connection string:**
+```bash
+# Verify environment variable
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/api \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+3. **Test connection manually:**
+```bash
+# PostgreSQL
+psql postgresql://user:pass@host:5432/dbname
+
+# MySQL
+mysql -h host -u user -p dbname
+```
+
+4. **Check service dependencies:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/api \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Ensure database is listed in dependencies.
+
+### Database Performance Issues
+
+**Symptoms:**
+- Slow queries
+- High latency
+- Connection pool exhaustion
+
+**Solutions:**
+
+1. **Check database resources:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Increase database resources:**
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/postgres \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceTier": "large"
+  }'
+```
+
+3. **Optimize queries:**
+   - Add indexes
+   - Analyze slow queries
+   - Use EXPLAIN to understand query plans
+   - Optimize table structure
+
+4. **Tune database configuration:**
+   - Adjust connection pool size
+   - Configure cache sizes
+   - Tune memory settings
+   - Enable query logging
+
+## Logging and Monitoring
+
+### Cannot Access Logs
+
+**Symptoms:**
+- Log endpoint returns empty
+- Logs not appearing
+- Old logs missing
+
+**Solutions:**
+
+1. **Check deployment status:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Verify logging is enabled:**
+   - Check application writes to stdout/stderr
+   - Verify log collection is working
+   - Check log retention settings
+
+3. **Check log storage:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/settings/logging \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+4. **Access logs directly on node:**
+```bash
+# On the node
+podman logs <container-id>
+```
+
+### Metrics Not Available
+
+**Symptoms:**
+- Metrics endpoint returns errors
+- No resource usage data
+- Monitoring dashboards empty
+
+**Solutions:**
+
+1. **Check metrics collection:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/settings/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Verify deployment is running:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+3. **Check node agent metrics:**
+```bash
+# On the node
+curl http://localhost:9090/metrics
+```
+
+4. **Restart metrics collection:**
+```bash
+systemctl restart narvana-node-agent
+```
+
+## Authentication and Authorization
+
+### "Unauthorized" Errors
+
+**Symptoms:**
+- 401 Unauthorized responses
+- "Invalid token" errors
+- Cannot access API
+
+**Solutions:**
+
+1. **Check token validity:**
+   - Verify token hasn't expired
+   - Check token format
+   - Ensure Bearer prefix is included
+
+2. **Login again:**
+```bash
+curl -X POST https://your-narvana-instance.com/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "your-username",
+    "password": "your-password"
+  }'
+```
+
+3. **Verify API key:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/user/api-keys \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+4. **Check permissions:**
+   - Verify user has required permissions
+   - Check organization membership
+   - Review role assignments
+
+### "Forbidden" Errors
+
+**Symptoms:**
+- 403 Forbidden responses
+- "Insufficient permissions" errors
+- Cannot perform action
+
+**Solutions:**
+
+1. **Check user permissions:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/user/profile \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+2. **Verify resource ownership:**
+   - Ensure you own the resource
+   - Check organization membership
+   - Verify resource exists
+
+3. **Request access:**
+   - Contact organization admin
+   - Request role upgrade
+   - Join correct organization
+
+## Getting Help
+
+### Collecting Diagnostic Information
+
+When reporting issues, include:
+
+1. **Deployment information:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN" > deployment.json
+```
+
+2. **Build logs:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/builds/bld_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN" > build.log
+```
+
+3. **Service logs:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/logs \
+  -H "Authorization: Bearer YOUR_TOKEN" > service.log
+```
+
+4. **Node status:**
+```bash
+curl -X GET https://your-narvana-instance.com/v1/nodes \
+  -H "Authorization: Bearer YOUR_TOKEN" > nodes.json
+```
+
+5. **System information:**
+   - Narvana version
+   - Operating system
+   - Node configuration
+   - Network setup
+
+### Community Support
+
+- **GitHub Issues**: https://github.com/narvanalabs/control-plane/issues
+- **Discussions**: https://github.com/narvanalabs/control-plane/discussions
+- **Documentation**: https://docs.narvana.dev
+
+### Debug Mode
+
+Enable debug logging for more detailed information:
+
+**Control Plane:**
+```bash
+export LOG_LEVEL=debug
+systemctl restart narvana-control-plane
+```
+
+**Node Agent:**
+```bash
+export LOG_LEVEL=debug
+systemctl restart narvana-node-agent
+```
+
+## Next Steps
+
+- [Learn about the architecture](/docs/developer-guide/architecture-overview)
+- [Configure monitoring](/docs/user-guide/deployments)
+- [Optimize resource usage](/docs/user-guide/resource-management)
+- [Join the community](https://github.com/narvanalabs/control-plane/discussions)

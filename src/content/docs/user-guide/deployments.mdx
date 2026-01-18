@@ -1,0 +1,592 @@
+---
+title: 'Deployments'
+description: 'Learn how to deploy services, monitor deployment status, and perform rollbacks in Narvana'
+category: 'user-guide'
+order: 3
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## Overview
+
+Deployments in Narvana represent the process of building your application code and running it on compute nodes. This guide covers triggering deployments, monitoring their progress, and rolling back when needed.
+
+## Deployment Lifecycle
+
+<Diagram code={`
+stateDiagram-v2
+    [*] --> Pending: Trigger Deployment
+    Pending --> Building: Build Started
+    Building --> Built: Build Success
+    Building --> Failed: Build Failed
+    Built --> Deploying: Schedule to Node
+    Deploying --> Running: Container Started
+    Deploying --> Failed: Deploy Failed
+    Running --> [*]: Service Active
+    Failed --> [*]: Manual Intervention
+    
+    Running --> Pending: New Deployment
+`} caption="Deployment State Machine" />
+
+### Deployment States
+
+- **Pending**: Deployment created, waiting for build worker
+- **Building**: Nix build in progress
+- **Built**: Build completed successfully, artifact ready
+- **Deploying**: Scheduling and starting on a node
+- **Running**: Service is active and handling traffic
+- **Failed**: Build or deployment failed
+
+## Triggering Deployments
+
+### Deploy a Single Service
+
+Deploy a specific service within an application:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services/web/deploy \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "gitRef": "main"
+  }'
+```
+
+Response:
+```json
+{
+  "deployment": {
+    "id": "dep_xyz789",
+    "appId": "app_abc123",
+    "serviceName": "web",
+    "gitRef": "main",
+    "gitCommit": "a1b2c3d4",
+    "status": "pending",
+    "createdAt": "2025-01-17T10:00:00Z"
+  }
+}
+```
+
+### Deploy All Services in an Application
+
+Deploy all services in an application at once:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/deploy \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "gitRef": "main"
+  }'
+```
+
+Response:
+```json
+{
+  "deployments": [
+    {
+      "id": "dep_xyz789",
+      "serviceName": "web",
+      "status": "pending"
+    },
+    {
+      "id": "dep_abc456",
+      "serviceName": "api",
+      "status": "pending"
+    }
+  ]
+}
+```
+
+<Aside type='note'>
+When deploying all services, Narvana respects service dependencies and deploys them in the correct order.
+</Aside>
+
+### Deployment Options
+
+#### Git Reference
+
+Specify which branch, tag, or commit to deploy:
+
+```json
+{
+  "gitRef": "main"           // Deploy from main branch
+}
+```
+
+```json
+{
+  "gitRef": "v1.2.3"         // Deploy from tag
+}
+```
+
+```json
+{
+  "gitRef": "a1b2c3d4"       // Deploy specific commit
+}
+```
+
+#### Force Rebuild
+
+Force a rebuild even if the commit hasn't changed:
+
+```json
+{
+  "gitRef": "main",
+  "forceRebuild": true
+}
+```
+
+This is useful when:
+- Dependencies have been updated
+- Build configuration has changed
+- Previous build failed and you've fixed the issue
+
+#### Environment Overrides
+
+Override environment variables for this deployment:
+
+```json
+{
+  "gitRef": "main",
+  "envOverrides": {
+    "LOG_LEVEL": "debug",
+    "FEATURE_FLAG_X": "true"
+  }
+}
+```
+
+<Aside type='caution'>
+Environment overrides are temporary and only apply to this deployment. To make permanent changes, update the service configuration.
+</Aside>
+
+## Monitoring Deployments
+
+### List All Deployments
+
+View all deployments across all applications:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "deployments": [
+    {
+      "id": "dep_xyz789",
+      "appId": "app_abc123",
+      "appName": "my-blog",
+      "serviceName": "web",
+      "status": "running",
+      "gitCommit": "a1b2c3d4",
+      "createdAt": "2025-01-17T10:00:00Z",
+      "deployedAt": "2025-01-17T10:05:00Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+### List Application Deployments
+
+View deployments for a specific application:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/deployments \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Get Deployment Details
+
+Get detailed information about a specific deployment:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "id": "dep_xyz789",
+  "appId": "app_abc123",
+  "appName": "my-blog",
+  "serviceName": "web",
+  "status": "running",
+  "gitRef": "main",
+  "gitCommit": "a1b2c3d4",
+  "gitCommitMessage": "Add new feature",
+  "buildId": "bld_def456",
+  "buildDuration": 45,
+  "nodeId": "node_ghi789",
+  "nodeName": "node-1",
+  "resources": {
+    "cpu": "500m",
+    "memory": "512Mi"
+  },
+  "createdAt": "2025-01-17T10:00:00Z",
+  "buildStartedAt": "2025-01-17T10:00:30Z",
+  "buildCompletedAt": "2025-01-17T10:01:15Z",
+  "deployedAt": "2025-01-17T10:05:00Z"
+}
+```
+
+### Deployment Logs
+
+View logs for a deployment:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/logs \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "logs": [
+    {
+      "timestamp": "2025-01-17T10:00:30Z",
+      "level": "info",
+      "message": "Starting build process"
+    },
+    {
+      "timestamp": "2025-01-17T10:00:35Z",
+      "level": "info",
+      "message": "Cloning repository"
+    },
+    {
+      "timestamp": "2025-01-17T10:01:00Z",
+      "level": "info",
+      "message": "Running Nix build"
+    },
+    {
+      "timestamp": "2025-01-17T10:01:15Z",
+      "level": "info",
+      "message": "Build completed successfully"
+    }
+  ]
+}
+```
+
+#### Stream Logs in Real-Time
+
+Use query parameters to stream logs:
+
+```bash
+curl -X GET "https://your-narvana-instance.com/v1/deployments/dep_xyz789/logs?follow=true" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+#### Filter Logs
+
+Filter logs by level or time range:
+
+```bash
+# Only show errors
+curl -X GET "https://your-narvana-instance.com/v1/deployments/dep_xyz789/logs?level=error" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+
+# Logs from the last hour
+curl -X GET "https://your-narvana-instance.com/v1/deployments/dep_xyz789/logs?since=1h" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Build Process
+
+### Build Stages
+
+Every deployment goes through these build stages:
+
+1. **Clone Repository**: Fetch code from Git
+2. **Detect Strategy**: Determine build strategy (if auto)
+3. **Generate Flake**: Create Nix flake for the build
+4. **Run Nix Build**: Execute the Nix build
+5. **Create OCI Image**: Package as container image (if OCI mode)
+6. **Push to Cache**: Store artifact in Attic binary cache
+
+### Viewing Build Details
+
+Get information about the build associated with a deployment:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/builds/bld_def456 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "id": "bld_def456",
+  "deploymentId": "dep_xyz789",
+  "status": "success",
+  "buildStrategy": "auto-node",
+  "gitCommit": "a1b2c3d4",
+  "duration": 45,
+  "artifactPath": "/nix/store/...",
+  "logs": "...",
+  "startedAt": "2025-01-17T10:00:30Z",
+  "completedAt": "2025-01-17T10:01:15Z"
+}
+```
+
+### Retry Failed Builds
+
+If a build fails, you can retry it:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/builds/bld_def456/retry \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Deployment Status Monitoring
+
+### Health Checks
+
+Narvana performs health checks on running deployments:
+
+```json
+{
+  "healthCheck": {
+    "path": "/health",
+    "interval": 30,
+    "timeout": 5,
+    "unhealthyThreshold": 3
+  }
+}
+```
+
+- **path**: HTTP endpoint to check
+- **interval**: Seconds between checks
+- **timeout**: Request timeout in seconds
+- **unhealthyThreshold**: Failed checks before marking unhealthy
+
+### Deployment Metrics
+
+View metrics for a running deployment:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "cpu": {
+    "usage": "250m",
+    "limit": "500m",
+    "percentage": 50
+  },
+  "memory": {
+    "usage": "256Mi",
+    "limit": "512Mi",
+    "percentage": 50
+  },
+  "network": {
+    "rxBytes": 1048576,
+    "txBytes": 2097152
+  },
+  "uptime": 3600
+}
+```
+
+## Rollbacks
+
+### Understanding Rollbacks
+
+Rollbacks allow you to quickly revert to a previous deployment if issues arise. Narvana keeps a history of all deployments for each service.
+
+### Performing a Rollback
+
+Roll back to the previous deployment:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/deployments/dep_xyz789/rollback \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "deployment": {
+    "id": "dep_new123",
+    "appId": "app_abc123",
+    "serviceName": "web",
+    "status": "pending",
+    "rolledBackFrom": "dep_xyz789",
+    "rolledBackTo": "dep_previous456",
+    "createdAt": "2025-01-17T11:00:00Z"
+  }
+}
+```
+
+### Roll Back to Specific Deployment
+
+Roll back to a specific deployment by ID:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/deployments/dep_xyz789/rollback \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "targetDeploymentId": "dep_old789"
+  }'
+```
+
+### Rollback Behavior
+
+When you perform a rollback:
+
+1. **No rebuild required**: Uses the existing build artifact
+2. **Fast deployment**: Typically completes in seconds
+3. **New deployment created**: Rollback creates a new deployment record
+4. **Configuration preserved**: Uses the configuration from the target deployment
+
+<Aside type='note'>
+Rollbacks are fast because they reuse existing build artifacts from the binary cache. No rebuild is necessary.
+</Aside>
+
+## Zero-Downtime Deployments
+
+Narvana supports zero-downtime deployments through rolling updates:
+
+### How It Works
+
+1. **Start new version**: New deployment starts on a node
+2. **Health check**: Wait for new version to pass health checks
+3. **Switch traffic**: Route traffic to new version
+4. **Stop old version**: Gracefully shutdown old deployment
+
+### Configuration
+
+Configure rolling update behavior:
+
+```json
+{
+  "deploymentStrategy": {
+    "type": "rolling",
+    "maxUnavailable": 0,
+    "maxSurge": 1
+  }
+}
+```
+
+- **maxUnavailable**: Maximum instances that can be down during update
+- **maxSurge**: Maximum additional instances during update
+
+## Deployment Webhooks
+
+### Trigger Deployments from Git
+
+Set up webhooks to automatically deploy when you push to Git:
+
+1. Get your webhook URL:
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/web/webhook \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "webhookUrl": "https://your-narvana-instance.com/webhooks/deploy/abc123xyz",
+  "secret": "whsec_abc123..."
+}
+```
+
+2. Configure in your Git provider (GitHub, GitLab, etc.):
+   - URL: Use the `webhookUrl` from above
+   - Secret: Use the `secret` for verification
+   - Events: Push events
+
+3. Push to your repository - deployment triggers automatically
+
+<Aside type='tip'>
+Webhooks are the recommended way to set up continuous deployment. Every push to your configured branch automatically triggers a deployment.
+</Aside>
+
+## Best Practices
+
+### Deployment Strategy
+
+- **Test before production**: Deploy to staging first
+- **Use tags for releases**: Tag stable versions in Git
+- **Monitor after deployment**: Watch logs and metrics
+- **Keep rollback ready**: Know how to rollback quickly
+
+### Build Optimization
+
+- **Use binary cache**: Attic caches speed up builds significantly
+- **Minimize dependencies**: Fewer dependencies = faster builds
+- **Layer efficiently**: Structure Dockerfiles for better caching
+
+### Monitoring
+
+- **Set up health checks**: Always implement health check endpoints
+- **Watch resource usage**: Monitor CPU and memory
+- **Check logs regularly**: Look for errors and warnings
+- **Set up alerts**: Get notified of deployment failures
+
+### Rollback Planning
+
+- **Test rollbacks**: Practice rollback procedures
+- **Document dependencies**: Know what changed between versions
+- **Keep history**: Don't delete old deployments immediately
+- **Communicate**: Notify team members of rollbacks
+
+## Troubleshooting
+
+### "Build failed" Error
+
+Check the build logs for details:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/builds/bld_def456 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Common causes:
+- Syntax errors in code
+- Missing dependencies
+- Invalid Nix expressions
+- Network issues during dependency fetch
+
+### "Deployment timeout" Error
+
+The deployment took too long to become healthy:
+
+1. Check if the service is actually running
+2. Verify health check endpoint is correct
+3. Increase health check timeout if needed
+4. Check resource allocation (may need more CPU/memory)
+
+### "No available nodes" Error
+
+No nodes have sufficient resources:
+
+1. Check node status: `GET /v1/nodes`
+2. Verify resource requirements aren't too high
+3. Add more nodes or upgrade existing ones
+4. Check if nodes are healthy and connected
+
+### Service Won't Start
+
+If a service fails to start after deployment:
+
+1. Check deployment logs for errors
+2. Verify environment variables are correct
+3. Check service dependencies are running
+4. Verify port configuration matches application
+5. Check resource limits aren't too restrictive
+
+## Next Steps
+
+- [Configure build strategies](/docs/user-guide/build-strategies)
+- [Manage resources](/docs/user-guide/resource-management)
+- [Set up monitoring](/docs/user-guide/troubleshooting)
+- [Learn about the deployment architecture](/docs/developer-guide/architecture-overview)

@@ -1,0 +1,190 @@
+---
+import { type CollectionEntry } from 'astro:content'
+
+import { getBlogCollection } from 'astro-pure/server'
+import { cn } from 'astro-pure/utils'
+
+export const prerender = true
+export const partial = true
+
+const docsCollection = (await getBlogCollection('docs')) as CollectionEntry<'docs'>[]
+// Group docs by id first part (setup, integrations, advanced, etc.)
+const docsByCate = docsCollection.reduce((acc: { [key: string]: typeof docsCollection }, doc) => {
+  const id = doc.id.split('/')[0]
+  if (!acc[id]) acc[id] = [] as typeof docsCollection
+  acc[id].push(doc)
+  return acc
+}, {})
+
+const docCategories = {
+  'getting-started': 'Getting Started',
+  'user-guide': 'User Guide',
+  'developer-guide': 'Developer Guide',
+  'node-agent': 'Node Agent'
+}
+
+type Props = {
+  title?: boolean
+  class?: string
+}
+
+const { title = true, class: className, ...props } = Astro.props
+---
+
+<docs-toc class={cn('not-prose', className)} {...props}>
+  {title && <h2 class='text-foreground font-medium'>DOCS</h2>}
+  <ul class='mt-4 flex flex-col gap-y-3'>
+    {
+      Object.entries(docCategories).map(([id, title]: [string, string]) => (
+        <li class='docs-category' data-category={id}>
+          <button
+            class='docs-category-toggle flex items-center gap-2 w-full text-left text-muted-foreground text-xs tracking-widest uppercase hover:text-foreground transition-colors'
+            aria-expanded='true'
+            aria-controls={`category-${id}`}
+          >
+            <svg
+              class='docs-chevron size-4 transition-transform'
+              xmlns='http://www.w3.org/2000/svg'
+              viewBox='0 0 24 24'
+              fill='none'
+              stroke='currentColor'
+              stroke-width='2'
+              stroke-linecap='round'
+              stroke-linejoin='round'
+            >
+              <polyline points='6 9 12 15 18 9' />
+            </svg>
+            <span>{title}</span>
+          </button>
+          <ul id={`category-${id}`} class='docs-category-content mt-2 flex flex-col'>
+            {docsByCate[id]
+              .sort((a, b) => a.data.order - b.data.order)
+              .map((doc) => (
+                <li class='docs-item flex relative ms-2 px-3 py-1 text-foreground/75 transition-all rounded-2xl'>
+                  <a class='flex-1 hover:text-foreground' href={`/docs/${doc.id}`}>
+                    {doc.data.title}
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </li>
+      ))
+    }
+  </ul>
+</docs-toc>
+
+<style>
+  docs-toc .docs-item::before {
+    content: '';
+    display: block;
+    position: absolute;
+    top: 5%;
+    bottom: 5%;
+    left: -0.5rem;
+    width: 2px;
+    background-color: hsl(var(--input) / var(--un-bg-opacity));
+  }
+
+  docs-toc :global(.docs-item.docs-hl) {
+    background-color: hsl(var(--muted) / var(--un-bg-opacity));
+    font-weight: 500;
+    & a {
+      color: hsl(var(--primary) / var(--un-text-opacity));
+    }
+
+    &::before {
+      background-color: hsl(var(--primary) / var(--un-bg-opacity));
+    }
+  }
+
+  /* Collapsible category styles */
+  docs-toc .docs-category-toggle {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  docs-toc .docs-category-content {
+    overflow: hidden;
+    transition: max-height 0.3s ease-out, opacity 0.3s ease-out;
+    max-height: 1000px;
+    opacity: 1;
+  }
+
+  docs-toc .docs-category.collapsed .docs-category-content {
+    max-height: 0;
+    opacity: 0;
+  }
+
+  docs-toc .docs-category.collapsed .docs-chevron {
+    transform: rotate(-90deg);
+  }
+</style>
+
+<script>
+  class DocsTOC extends HTMLElement {
+    link: string = ''
+
+    constructor() {
+      super()
+      this.link = window.location.pathname
+    }
+
+    connectedCallback() {
+      // Highlight active link
+      const links = this.querySelectorAll('a')
+      links.forEach((link) => {
+        if (link.getAttribute('href') === this.link) {
+          link.parentElement?.classList.add('docs-hl')
+          // Ensure the category containing the active link is expanded
+          const category = link.closest('.docs-category')
+          if (category) {
+            category.classList.remove('collapsed')
+          }
+        }
+      })
+
+      // Add collapsible functionality
+      const toggleButtons = this.querySelectorAll('.docs-category-toggle')
+      toggleButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          const category = button.closest('.docs-category')
+          if (category) {
+            const isCollapsed = category.classList.toggle('collapsed')
+            button.setAttribute('aria-expanded', (!isCollapsed).toString())
+          }
+        })
+      })
+
+      // Store collapsed state in localStorage
+      const categories = this.querySelectorAll('.docs-category')
+      categories.forEach((category) => {
+        const categoryId = category.getAttribute('data-category')
+        if (categoryId) {
+          const isCollapsed = localStorage.getItem(`docs-category-${categoryId}`) === 'collapsed'
+          if (isCollapsed) {
+            category.classList.add('collapsed')
+            const toggle = category.querySelector('.docs-category-toggle')
+            toggle?.setAttribute('aria-expanded', 'false')
+          }
+        }
+      })
+
+      // Save state on toggle
+      toggleButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          const category = button.closest('.docs-category')
+          const categoryId = category?.getAttribute('data-category')
+          if (categoryId) {
+            const isCollapsed = category?.classList.contains('collapsed')
+            localStorage.setItem(
+              `docs-category-${categoryId}`,
+              isCollapsed ? 'collapsed' : 'expanded'
+            )
+          }
+        })
+      })
+    }
+  }
+
+  customElements.define('docs-toc', DocsTOC)
+</script>

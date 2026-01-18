@@ -1,0 +1,59 @@
+---
+title: 'List All Deployments'
+description: 'List all deployments across all applications'
+endpoint: '/v1/deployments'
+method: 'GET'
+auth: true
+order: 4
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/deployments"
+  description="Retrieve a paginated list of all deployments across all applications in your organization."
+  auth={true}
+/>
+
+## Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `page` | integer | 1 | Page number |
+| `limit` | integer | 20 | Items per page (max: 100) |
+| `status` | string | - | Filter by status |
+| `appID` | string | - | Filter by application |
+
+## Response (200 OK)
+
+```json
+{
+  "data": [
+    {
+      "id": "dep_xyz123",
+      "appID": "app_abc123",
+      "serviceName": "web",
+      "status": "success",
+      "gitCommit": "abc123",
+      "createdAt": "2024-01-17T10:00:00Z",
+      "completedAt": "2024-01-17T10:05:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 50,
+    "totalPages": 3
+  }
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  "http://localhost:8080/api/v1/deployments?page=1&limit=20"
+```
+

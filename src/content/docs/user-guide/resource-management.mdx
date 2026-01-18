@@ -1,0 +1,560 @@
+---
+title: 'Resource Management'
+description: 'Learn how to allocate CPU and memory resources for your services in Narvana'
+category: 'user-guide'
+order: 5
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Overview
+
+Resource management in Narvana allows you to control how much CPU and memory each service receives. Proper resource allocation ensures your services run efficiently without wasting resources or experiencing performance issues.
+
+## Resource Allocation Methods
+
+Narvana provides two ways to specify resources:
+
+1. **Resource Tiers**: Predefined configurations for common use cases
+2. **Direct Specification**: Explicit CPU and memory values for fine-grained control
+
+## Resource Tiers
+
+Resource tiers are predefined resource configurations that make it easy to allocate appropriate resources without worrying about specific values.
+
+### Available Tiers
+
+| Tier | CPU | Memory | Best For |
+|------|-----|--------|----------|
+| `nano` | 250m | 256Mi | Minimal services, cron jobs |
+| `small` | 500m | 512Mi | Small APIs, static sites |
+| `medium` | 1000m | 1Gi | Standard web apps, APIs |
+| `large` | 2000m | 2Gi | Large applications, databases |
+| `xlarge` | 4000m | 4Gi | Heavy workloads, data processing |
+
+<Aside type='note'>
+CPU is measured in millicores (m), where 1000m = 1 CPU core. Memory is measured in mebibytes (Mi) or gibibytes (Gi).
+</Aside>
+
+### Using Resource Tiers
+
+Specify a tier when creating or updating a service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "buildStrategy": "auto-node",
+    "gitUrl": "https://github.com/username/my-app.git",
+    "resourceTier": "medium"
+  }'
+```
+
+### Tier Recommendations
+
+#### Nano (250m CPU, 256Mi Memory)
+
+**Use for:**
+- Scheduled tasks and cron jobs
+- Lightweight webhooks
+- Health check endpoints
+- Development/testing services
+
+**Example services:**
+- Backup scripts
+- Log aggregators
+- Simple notification services
+
+```json
+{
+  "name": "backup-job",
+  "resourceTier": "nano"
+}
+```
+
+#### Small (500m CPU, 512Mi Memory)
+
+**Use for:**
+- Small REST APIs
+- Static site generators
+- Simple web applications
+- Microservices with light traffic
+
+**Example services:**
+- Personal blogs
+- Documentation sites
+- Internal tools
+- Prototype applications
+
+```json
+{
+  "name": "blog",
+  "resourceTier": "small"
+}
+```
+
+#### Medium (1 CPU, 1Gi Memory)
+
+**Use for:**
+- Production web applications
+- Standard APIs
+- Small databases
+- Worker processes
+
+**Example services:**
+- E-commerce sites
+- SaaS applications
+- API gateways
+- Background workers
+
+```json
+{
+  "name": "api",
+  "resourceTier": "medium"
+}
+```
+
+This is the **default tier** if none is specified.
+
+#### Large (2 CPU, 2Gi Memory)
+
+**Use for:**
+- High-traffic applications
+- Medium-sized databases
+- Data processing services
+- Applications with heavy computation
+
+**Example services:**
+- Analytics platforms
+- PostgreSQL databases
+- Redis caches with large datasets
+- Image processing services
+
+```json
+{
+  "name": "postgres",
+  "resourceTier": "large"
+}
+```
+
+#### XLarge (4 CPU, 4Gi Memory)
+
+**Use for:**
+- Very high-traffic applications
+- Large databases
+- Machine learning inference
+- Heavy data processing
+
+**Example services:**
+- Large-scale databases
+- Real-time analytics
+- Video processing
+- ML model serving
+
+```json
+{
+  "name": "analytics-db",
+  "resourceTier": "xlarge"
+}
+```
+
+## Direct Resource Specification
+
+For fine-grained control, specify exact CPU and memory values:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "api",
+    "buildStrategy": "auto-go",
+    "gitUrl": "https://github.com/username/my-api.git",
+    "resources": {
+      "cpu": "750m",
+      "memory": "768Mi"
+    }
+  }'
+```
+
+### CPU Specification
+
+CPU can be specified in:
+
+- **Millicores**: `500m` = 0.5 CPU cores
+- **Cores**: `1` = 1 CPU core, `2` = 2 CPU cores
+
+Examples:
+```json
+{
+  "resources": {
+    "cpu": "250m"    // 0.25 cores
+  }
+}
+```
+
+```json
+{
+  "resources": {
+    "cpu": "1500m"   // 1.5 cores
+  }
+}
+```
+
+```json
+{
+  "resources": {
+    "cpu": "2"       // 2 cores
+  }
+}
+```
+
+### Memory Specification
+
+Memory can be specified in:
+
+- **Mebibytes**: `512Mi` = 512 MiB
+- **Gibibytes**: `2Gi` = 2 GiB
+- **Megabytes**: `500M` = 500 MB (not recommended)
+- **Gigabytes**: `2G` = 2 GB (not recommended)
+
+<Aside type='tip'>
+Use binary units (Mi, Gi) instead of decimal units (M, G) for more predictable behavior. 1 GiB = 1024 MiB, while 1 GB = 1000 MB.
+</Aside>
+
+Examples:
+```json
+{
+  "resources": {
+    "memory": "256Mi"   // 256 mebibytes
+  }
+}
+```
+
+```json
+{
+  "resources": {
+    "memory": "1Gi"     // 1 gibibyte
+  }
+}
+```
+
+```json
+{
+  "resources": {
+    "memory": "1536Mi"  // 1.5 gibibytes
+  }
+}
+```
+
+### Complete Example
+
+```json
+{
+  "name": "api",
+  "buildStrategy": "auto-go",
+  "gitUrl": "https://github.com/username/my-api.git",
+  "resources": {
+    "cpu": "750m",
+    "memory": "768Mi"
+  }
+}
+```
+
+## Resource Limits vs Requests
+
+Narvana uses the specified resources as both requests and limits:
+
+- **Request**: Guaranteed resources the service will receive
+- **Limit**: Maximum resources the service can use
+
+Both are set to the same value to ensure predictable performance.
+
+### What This Means
+
+If you specify `cpu: "500m"`:
+- The service is **guaranteed** 500m CPU
+- The service **cannot exceed** 500m CPU
+- The scheduler ensures the node has 500m available before placing the service
+
+If you specify `memory: "512Mi"`:
+- The service is **guaranteed** 512Mi memory
+- The service **cannot exceed** 512Mi memory
+- If the service tries to use more, it will be terminated (OOM killed)
+
+<Aside type='caution'>
+If your service exceeds its memory limit, it will be killed and restarted. Monitor memory usage and increase limits if needed.
+</Aside>
+
+## Updating Resources
+
+### Change Resource Tier
+
+Update a service to use a different tier:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/api \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceTier": "large"
+  }'
+```
+
+### Change Direct Resources
+
+Update specific CPU and memory values:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/api \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resources": {
+      "cpu": "1500m",
+      "memory": "1536Mi"
+    }
+  }'
+```
+
+### Switch Between Methods
+
+You can switch between tiers and direct specification:
+
+```bash
+# Start with a tier
+{
+  "resourceTier": "medium"
+}
+
+# Switch to direct specification
+{
+  "resources": {
+    "cpu": "1200m",
+    "memory": "1280Mi"
+  }
+}
+
+# Switch back to a tier
+{
+  "resourceTier": "large"
+}
+```
+
+<Aside type='note'>
+Resource changes require a new deployment to take effect. The service will be restarted with the new resource allocation.
+</Aside>
+
+## Monitoring Resource Usage
+
+### View Current Usage
+
+Check how much resources a service is actually using:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "cpu": {
+    "usage": "450m",
+    "limit": "500m",
+    "percentage": 90
+  },
+  "memory": {
+    "usage": "384Mi",
+    "limit": "512Mi",
+    "percentage": 75
+  }
+}
+```
+
+### Interpreting Metrics
+
+**CPU Usage:**
+- **< 50%**: Service is under-provisioned, consider reducing resources
+- **50-80%**: Healthy usage range
+- **> 80%**: Service may be CPU-constrained, consider increasing resources
+- **100%**: Service is CPU-throttled, definitely increase resources
+
+**Memory Usage:**
+- **< 50%**: Service is over-provisioned, consider reducing memory
+- **50-80%**: Healthy usage range
+- **> 80%**: Service is approaching limit, consider increasing memory
+- **> 95%**: Risk of OOM kill, increase memory immediately
+
+## Resource Planning
+
+### Estimating Requirements
+
+#### For Web Applications
+
+Start with these estimates:
+
+- **Static sites**: nano or small
+- **Simple APIs**: small or medium
+- **Complex web apps**: medium or large
+- **High-traffic sites**: large or xlarge
+
+#### For Databases
+
+Database resource needs depend on:
+
+- **Data size**: Larger datasets need more memory
+- **Query complexity**: Complex queries need more CPU
+- **Concurrent connections**: More connections need more resources
+
+General guidelines:
+- **Development**: small
+- **Small production**: medium
+- **Medium production**: large
+- **Large production**: xlarge
+
+#### For Workers
+
+Worker resource needs depend on:
+
+- **Job complexity**: Simple jobs need less, complex jobs need more
+- **Job frequency**: High-frequency jobs need more CPU
+- **Data processing**: Large data processing needs more memory
+
+### Scaling Strategy
+
+1. **Start conservative**: Begin with smaller tiers
+2. **Monitor usage**: Watch metrics for a few days
+3. **Adjust as needed**: Increase if consistently high usage
+4. **Test under load**: Simulate peak traffic to verify
+
+## Node Capacity
+
+### Understanding Node Resources
+
+Each node has finite resources. The scheduler places services on nodes with available capacity.
+
+### Checking Node Capacity
+
+View available resources on nodes:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/nodes \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "nodes": [
+    {
+      "id": "node_abc123",
+      "name": "node-1",
+      "status": "healthy",
+      "resources": {
+        "cpu": {
+          "total": "4000m",
+          "available": "2000m",
+          "used": "2000m"
+        },
+        "memory": {
+          "total": "8Gi",
+          "available": "4Gi",
+          "used": "4Gi"
+        }
+      }
+    }
+  ]
+}
+```
+
+### Capacity Planning
+
+Ensure your nodes have enough capacity for your services:
+
+1. **Sum service resources**: Add up all service resource requests
+2. **Compare to node capacity**: Ensure nodes can accommodate services
+3. **Leave headroom**: Don't allocate 100% of node resources
+4. **Plan for failures**: Ensure services can be rescheduled if a node fails
+
+<Aside type='tip'>
+Leave at least 20% of node resources unallocated for system overhead and burst capacity.
+</Aside>
+
+## Best Practices
+
+### Right-Sizing
+
+- **Start small**: Begin with lower tiers and scale up
+- **Monitor continuously**: Watch resource usage over time
+- **Adjust gradually**: Make incremental changes
+- **Test changes**: Verify performance after adjustments
+
+### Resource Efficiency
+
+- **Avoid over-provisioning**: Don't allocate more than needed
+- **Use appropriate tiers**: Tiers are optimized for common use cases
+- **Consider cost**: Larger resources cost more (in self-hosted scenarios, this means fewer services per node)
+- **Optimize code**: Efficient code needs fewer resources
+
+### High Availability
+
+- **Distribute services**: Spread services across multiple nodes
+- **Plan for failures**: Ensure capacity for service rescheduling
+- **Use replicas**: Run multiple instances of critical services
+- **Monitor node health**: Watch for node resource exhaustion
+
+### Database Resources
+
+- **Generous memory**: Databases benefit from more memory for caching
+- **Adequate CPU**: Complex queries need sufficient CPU
+- **Monitor connections**: Connection pools consume memory
+- **Plan for growth**: Databases often need resource increases over time
+
+## Troubleshooting
+
+### "Insufficient resources" Error
+
+The scheduler couldn't find a node with enough resources:
+
+1. Check node capacity: `GET /v1/nodes`
+2. Reduce service resource requests
+3. Add more nodes to the cluster
+4. Remove or scale down other services
+
+### Service OOM Killed
+
+Service exceeded memory limit and was terminated:
+
+1. Check memory usage trends
+2. Increase memory allocation
+3. Investigate memory leaks in application
+4. Optimize application memory usage
+
+### Service CPU Throttled
+
+Service is hitting CPU limits:
+
+1. Check CPU usage metrics
+2. Increase CPU allocation
+3. Optimize application performance
+4. Consider horizontal scaling (more replicas)
+
+### Slow Performance
+
+Service is running but slow:
+
+1. Check if CPU or memory is constrained
+2. Review resource usage metrics
+3. Increase resources if consistently high usage
+4. Profile application for bottlenecks
+
+## Next Steps
+
+- [Set up database services](/docs/user-guide/database-services)
+- [Deploy your services](/docs/user-guide/deployments)
+- [Monitor service health](/docs/user-guide/troubleshooting)
+- [Learn about the scheduler](/docs/developer-guide/scheduler-design)

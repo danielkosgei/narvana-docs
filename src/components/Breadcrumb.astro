@@ -1,0 +1,60 @@
+---
+interface Props {
+  items: Array<{ label: string; href?: string }>
+}
+
+const { items } = Astro.props
+---
+
+<nav aria-label='Breadcrumb' class='breadcrumb'>
+  <ol class='flex items-center gap-2 text-sm text-muted-foreground'>
+    {
+      items.map((item, index) => (
+        <li class='flex items-center gap-2'>
+          {index > 0 && (
+            <svg
+              class='size-4'
+              xmlns='http://www.w3.org/2000/svg'
+              viewBox='0 0 24 24'
+              fill='none'
+              stroke='currentColor'
+              stroke-width='2'
+              stroke-linecap='round'
+              stroke-linejoin='round'
+            >
+              <polyline points='9 18 15 12 9 6' />
+            </svg>
+          )}
+          {item.href ? (
+            <a
+              href={item.href}
+              class='hover:text-foreground transition-colors'
+              aria-current={index === items.length - 1 ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          ) : (
+            <span class='text-foreground font-medium' aria-current='page'>
+              {item.label}
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<style>
+  .breadcrumb {
+    margin-bottom: 1rem;
+  }
+
+  .breadcrumb ol {
+    flex-wrap: wrap;
+  }
+
+  .breadcrumb a[aria-current='page'] {
+    color: hsl(var(--foreground));
+    font-weight: 500;
+  }
+</style>

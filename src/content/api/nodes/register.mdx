@@ -1,0 +1,66 @@
+---
+title: 'Register Node'
+description: 'Register a new compute node'
+endpoint: '/v1/nodes/register'
+method: 'POST'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/v1/nodes/register"
+  description="Register a new compute node with the control plane. This endpoint is typically called by node agents during startup."
+  auth={true}
+/>
+
+## Request Body
+
+```json
+{
+  "hostname": "node-2.example.com",
+  "capacity": {
+    "cpu": 8,
+    "memory": 16384
+  },
+  "labels": {
+    "region": "us-west",
+    "zone": "a"
+  }
+}
+```
+
+## Response (201 Created)
+
+```json
+{
+  "id": "node_002",
+  "hostname": "node-2.example.com",
+  "status": "online",
+  "capacity": {
+    "cpu": 8,
+    "memory": 16384
+  },
+  "token": "node_token_xyz...",
+  "createdAt": "2024-01-17T10:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X POST http://localhost:8080/api/v1/nodes/register \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "hostname": "node-2.example.com",
+    "capacity": {
+      "cpu": 8,
+      "memory": 16384
+    }
+  }'
+```
+

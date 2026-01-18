@@ -1,0 +1,61 @@
+---
+title: 'List Builds'
+description: 'Retrieve a list of all builds'
+endpoint: '/v1/builds'
+method: 'GET'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/builds"
+  description="Retrieve a paginated list of all builds across all applications."
+  auth={true}
+/>
+
+## Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `page` | integer | 1 | Page number |
+| `limit` | integer | 20 | Items per page (max: 100) |
+| `status` | string | - | Filter by status (pending, building, success, failed) |
+| `appID` | string | - | Filter by application |
+
+## Response (200 OK)
+
+```json
+{
+  "data": [
+    {
+      "id": "build_789",
+      "appID": "app_abc123",
+      "serviceName": "web",
+      "status": "success",
+      "buildStrategy": "auto-node",
+      "gitCommit": "abc123",
+      "imageRef": "registry.example.com/app/web:abc123",
+      "createdAt": "2024-01-17T10:00:00Z",
+      "completedAt": "2024-01-17T10:03:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 45,
+    "totalPages": 3
+  }
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  "http://localhost:8080/api/v1/builds?status=success"
+```
+

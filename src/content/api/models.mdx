@@ -1,0 +1,391 @@
+---
+title: 'Data Models Reference'
+description: 'Complete schema definitions for all Narvana API data models'
+endpoint: '/api/models'
+method: 'GET'
+auth: false
+order: 101
+publishDate: 2024-01-17
+---
+
+# Data Models Reference
+
+This page provides comprehensive schema definitions for all data models used in the Narvana API, including field descriptions and validation rules.
+
+## User
+
+Represents a user account in the system.
+
+```typescript
+interface User {
+  id: string              // Unique user identifier (format: usr_*)
+  email: string           // User email address (unique, valid email format)
+  name: string            // User display name (1-100 characters)
+  role: UserRole          // User role (admin, user)
+  organizationID: string  // Organization the user belongs to
+  createdAt: string       // ISO 8601 timestamp
+  updatedAt: string       // ISO 8601 timestamp
+}
+
+type UserRole = 'admin' | 'user'
+```
+
+### Validation Rules
+
+- `email`: Must be valid email format, unique across system
+- `name`: 1-100 characters
+- `role`: Must be one of: admin, user
+- `organizationID`: Must reference existing organization
+
+## Organization
+
+Represents an organization that contains applications and users.
+
+```typescript
+interface Organization {
+  id: string          // Unique organization identifier (format: org_*)
+  name: string        // Organization name (3-100 characters)
+  slug: string        // URL-friendly identifier (3-63 characters, lowercase, alphanumeric, hyphens)
+  createdAt: string   // ISO 8601 timestamp
+  updatedAt: string   // ISO 8601 timestamp
+}
+```
+
+### Validation Rules
+
+- `name`: 3-100 characters
+- `slug`: 3-63 characters, lowercase, alphanumeric and hyphens only, must be unique
+
+## Application
+
+Represents an application that contains multiple services.
+
+```typescript
+interface Application {
+  id: string              // Unique application identifier (format: app_*)
+  name: string            // Application name (3-63 characters)
+  description?: string    // Optional description (max 500 characters)
+  organizationID: string  // Organization that owns this application
+  createdAt: string       // ISO 8601 timestamp
+  updatedAt: string       // ISO 8601 timestamp
+}
+```
+
+### Validation Rules
+
+- `name`: 3-63 characters, lowercase, alphanumeric, hyphens, underscores only
+- `description`: Max 500 characters
+- `name`: Must be unique within organization
+
+## Service
+
+Represents a deployable service within an application.
+
+```typescript
+interface Service {
+  name: string                    // Service name (unique within app)
+  appID: string                   // Parent application ID
+  buildStrategy: BuildStrategy    // Build strategy to use
+  gitURL: string                  // Git repository URL
+  gitBranch: string               // Git branch (default: main)
+  gitPath: string                 // Path within repository (default: ./)
+  gitCommit?: string              // Specific commit SHA (optional)
+  resourceTier?: ResourceTier     // Resource tier (default: small)
+  resources?: ResourceSpec        // Direct resource specification (overrides tier)
+  env?: Record<string, string>    // Environment variables
+  secrets?: string[]              // Secret names to inject
+  domains?: string[]              // Custom domains
+  port?: number                   // Container port (default: 3000)
+  healthCheckPath?: string        // Health check endpoint (default: /)
+  replicas?: number               // Number of replicas (default: 1)
+  status: ServiceStatus           // Current service status
+  createdAt: string               // ISO 8601 timestamp
+  updatedAt: string               // ISO 8601 timestamp
+}
+
+type BuildStrategy = 
+  | 'flake'           // Nix flake-based build
+  | 'auto-go'         // Auto-detect Go application
+  | 'auto-rust'       // Auto-detect Rust application
+  | 'auto-node'       // Auto-detect Node.js application
+  | 'auto-python'     // Auto-detect Python application
+  | 'auto-database'   // Database service
+  | 'dockerfile'      // Use Dockerfile
+  | 'nixpacks'        // Use Nixpacks
+
+type ResourceTier = 'nano' | 'small' | 'medium' | 'large' | 'xlarge'
+
+interface ResourceSpec {
+  cpu: number      // CPU cores (e.g., 1, 2, 4)
+  memory: number   // Memory in MB (e.g., 512, 1024, 2048)
+}
+
+type ServiceStatus = 
+  | 'pending'    // Service created, not yet deployed
+  | 'building'   // Build in progress
+  | 'deploying'  // Deployment in progress
+  | 'running'    // Service is running
+  | 'stopped'    // Service is stopped
+  | 'failed'     // Deployment failed
+```
+
+### Validation Rules
+
+- `name`: 3-63 characters, lowercase, alphanumeric, hyphens only
+- `gitURL`: Valid Git URL (https or git protocol)
+- `gitBranch`: Valid Git branch name
+- `port`: 1-65535
+- `replicas`: 1-100
+- `env`: Keys must be valid environment variable names
+- `domains`: Valid domain names
+
+### Resource Tiers
+
+| Tier | CPU | Memory |
+|------|-----|--------|
+| nano | 0.5 | 512 MB |
+| small | 1 | 1 GB |
+| medium | 2 | 2 GB |
+| large | 4 | 4 GB |
+| xlarge | 8 | 8 GB |
+
+## Deployment
+
+Represents a deployment of a service.
+
+```typescript
+interface Deployment {
+  id: string                  // Unique deployment identifier (format: dep_*)
+  appID: string               // Application ID
+  serviceName: string         // Service name
+  status: DeploymentStatus    // Current deployment status
+  gitCommit: string           // Git commit SHA being deployed
+  gitBranch: string           // Git branch
+  buildID: string             // Associated build ID
+  nodeID?: string             // Node where deployed (if assigned)
+  imageRef?: string           // OCI image reference (if built)
+  rolledBackFrom?: string     // Deployment ID if this is a rollback
+  createdAt: string           // ISO 8601 timestamp
+  startedAt?: string          // When deployment started
+  completedAt?: string        // When deployment completed
+  logs?: DeploymentLog[]      // Deployment logs
+}
+
+type DeploymentStatus = 
+  | 'pending'    // Deployment queued
+  | 'building'   // Build in progress
+  | 'deploying'  // Deployment in progress
+  | 'success'    // Deployment successful
+  | 'failed'     // Deployment failed
+  | 'cancelled'  // Deployment cancelled
+
+interface DeploymentLog {
+  timestamp: string  // ISO 8601 timestamp
+  message: string    // Log message
+  level?: string     // Log level (info, warn, error)
+}
+```
+
+## Build
+
+Represents a build job for a service.
+
+```typescript
+interface Build {
+  id: string                // Unique build identifier (format: build_*)
+  appID: string             // Application ID
+  serviceName: string       // Service name
+  status: BuildStatus       // Current build status
+  buildStrategy: BuildStrategy  // Build strategy used
+  gitCommit: string         // Git commit SHA
+  gitBranch: string         // Git branch
+  imageRef?: string         // Resulting OCI image reference
+  nodeID?: string           // Node where build executed
+  retriedFrom?: string      // Build ID if this is a retry
+  createdAt: string         // ISO 8601 timestamp
+  startedAt?: string        // When build started
+  completedAt?: string      // When build completed
+  logs?: BuildLog[]         // Build logs
+}
+
+type BuildStatus = 
+  | 'pending'   // Build queued
+  | 'building'  // Build in progress
+  | 'success'   // Build successful
+  | 'failed'    // Build failed
+  | 'cancelled' // Build cancelled
+
+interface BuildLog {
+  timestamp: string  // ISO 8601 timestamp
+  message: string    // Log message
+  level?: string     // Log level (info, warn, error)
+}
+```
+
+## Node
+
+Represents a compute node in the cluster.
+
+```typescript
+interface Node {
+  id: string                    // Unique node identifier (format: node_*)
+  hostname: string              // Node hostname
+  status: NodeStatus            // Current node status
+  capacity: ResourceSpec        // Total node capacity
+  available: ResourceSpec       // Available resources
+  labels?: Record<string, string>  // Node labels for scheduling
+  deployments?: string[]        // Deployment IDs on this node
+  lastHeartbeat: string         // ISO 8601 timestamp of last heartbeat
+  createdAt: string             // ISO 8601 timestamp
+}
+
+type NodeStatus = 
+  | 'online'     // Node is online and accepting work
+  | 'offline'    // Node is offline
+  | 'draining'   // Node is draining (no new deployments)
+  | 'maintenance' // Node is in maintenance mode
+```
+
+### Validation Rules
+
+- `hostname`: Valid hostname or IP address
+- `capacity.cpu`: Positive number
+- `capacity.memory`: Positive number in MB
+- `labels`: Keys must be valid label names
+
+## Settings
+
+Represents system-wide settings.
+
+```typescript
+interface Settings {
+  registrationEnabled: boolean    // Whether user registration is enabled
+  inviteOnly: boolean             // Whether registration requires invite code
+  defaultResourceTier: ResourceTier  // Default resource tier for new services
+  maxAppsPerOrg: number           // Maximum applications per organization
+  maxServicesPerApp: number       // Maximum services per application
+  buildTimeout: number            // Build timeout in seconds
+  deploymentTimeout: number       // Deployment timeout in seconds
+  atticURL?: string               // Attic binary cache URL
+  updatedAt: string               // ISO 8601 timestamp
+}
+```
+
+### Validation Rules
+
+- `maxAppsPerOrg`: 1-1000
+- `maxServicesPerApp`: 1-100
+- `buildTimeout`: 60-7200 seconds
+- `deploymentTimeout`: 30-3600 seconds
+- `atticURL`: Valid URL if provided
+
+## Pagination
+
+Standard pagination response wrapper.
+
+```typescript
+interface PaginatedResponse<T> {
+  data: T[]              // Array of items
+  pagination: {
+    page: number         // Current page number (1-indexed)
+    limit: number        // Items per page
+    total: number        // Total number of items
+    totalPages: number   // Total number of pages
+  }
+}
+```
+
+## Error Response
+
+Standard error response format.
+
+```typescript
+interface ErrorResponse {
+  error: {
+    code: string                // Error code (e.g., VALIDATION_ERROR)
+    message: string             // Human-readable error message
+    details?: ErrorDetail[]     // Optional field-specific errors
+  }
+}
+
+interface ErrorDetail {
+  field: string      // Field name that caused the error
+  message: string    // Field-specific error message
+}
+```
+
+## Common Patterns
+
+### Timestamps
+
+All timestamps are in ISO 8601 format with UTC timezone:
+
+```
+2024-01-17T10:00:00Z
+```
+
+### Identifiers
+
+All resource identifiers follow a consistent format:
+
+- Users: `usr_` + random string (e.g., `usr_abc123`)
+- Organizations: `org_` + random string (e.g., `org_xyz789`)
+- Applications: `app_` + random string (e.g., `app_def456`)
+- Deployments: `dep_` + random string (e.g., `dep_ghi789`)
+- Builds: `build_` + random string (e.g., `build_jkl012`)
+- Nodes: `node_` + random string (e.g., `node_mno345`)
+
+### Naming Conventions
+
+Resource names (applications, services) must follow these rules:
+
+- 3-63 characters in length
+- Lowercase letters, numbers, hyphens, and underscores only
+- Must start with a letter or number
+- Must not end with a hyphen
+- Must be unique within their scope
+
+Valid examples: `my-app`, `web-service`, `api_v2`
+Invalid examples: `-myapp`, `MY-APP`, `a`, `app-`
+
+## Type Definitions
+
+For TypeScript projects, you can use these type definitions:
+
+```typescript
+// Copy the interfaces above into your project
+// Or install from npm (if available):
+// npm install @narvana/types
+```
+
+## Validation
+
+All API requests are validated against these schemas. Validation errors return a 400 Bad Request with details about which fields failed validation.
+
+Example validation error:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request parameters",
+    "details": [
+      {
+        "field": "name",
+        "message": "Name must be 3-63 characters"
+      },
+      {
+        "field": "email",
+        "message": "Invalid email format"
+      }
+    ]
+  }
+}
+```
+
+## Related Resources
+
+- [API Overview](/api) - Getting started with the API
+- [Error Codes](/api/errors) - Complete error code reference
+- [Authentication](/api/authentication/login) - Authentication endpoints
+

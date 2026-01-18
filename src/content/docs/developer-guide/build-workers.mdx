@@ -1,0 +1,800 @@
+---
+title: 'Build Workers'
+description: 'Understand the build worker architecture, Nix build process, OCI image creation, and Attic integration'
+category: 'developer-guide'
+order: 8
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## Overview
+
+Build workers are responsible for transforming source code into deployable artifacts. They handle Nix builds, Docker builds, artifact caching, and build status reporting.
+
+## Build Worker Architecture
+
+<Diagram code={`
+graph TB
+    subgraph "Build Worker"
+        Queue[Job Queue]
+        Detector[Strategy Detector]
+        Generator[Flake Generator]
+        Executor[Build Executor]
+        Cache[Attic Client]
+        Reporter[Status Reporter]
+    end
+    
+    subgraph "External Services"
+        DB[(Database)]
+        Git[Git Repository]
+        Attic[Attic Cache]
+        Nix[Nix Builder]
+        Docker[Docker/Podman]
+    end
+    
+    Queue --> Detector
+    Detector --> Generator
+    Generator --> Executor
+    
+    Executor --> Nix
+    Executor --> Docker
+    
+    Executor --> Cache
+    Cache --> Attic
+    
+    Executor --> Reporter
+    Reporter --> DB
+    
+    Git --> Detector
+    
+    style Queue fill:#4f46e5
+    style Detector fill:#7c3aed
+    style Generator fill:#db2777
+    style Executor fill:#059669
+    style Cache fill:#ea580c
+`} caption="Build Worker Architecture" />
+
+## Build Worker Lifecycle
+
+<Diagram code={`
+sequenceDiagram
+    participant Worker as Build Worker
+    participant Queue as Job Queue
+    participant Git as Git Repo
+    participant Nix as Nix Builder
+    participant Attic as Attic Cache
+    participant DB as Database
+    
+    loop Continuous
+        Worker->>Queue: Dequeue build job
+        Queue-->>Worker: Build job
+        
+        Worker->>DB: Update status: building
+        
+        Worker->>Git: Clone repository
+        Git-->>Worker: Source code
+        
+        Worker->>Worker: Detect build strategy
+        Worker->>Worker: Generate flake.nix
+        
+        Worker->>Nix: nix build
+        Nix-->>Worker: Build artifact
+        
+        Worker->>Attic: Push artifact
+        Attic-->>Worker: Artifact URL
+        
+        Worker->>DB: Update status: built
+        Worker->>Worker: Clean up workspace
+    end
+`} caption="Build Worker Execution Flow" />
+
+## Job Queue
+
+### Queue Implementation
+
+Build jobs are stored in PostgreSQL and processed by workers:
+
+```go
+type BuildJob struct {
+    ID           string
+    DeploymentID string
+    AppID        string
+    ServiceName  string
+    SourceType   string
+    GitRepo      string
+    GitRef       string
+    BuildStrategy string
+    Status       BuildStatus
+    CreatedAt    time.Time
+    StartedAt    *time.Time
+    CompletedAt  *time.Time
+    Logs         string
+    Error        string
+}
+
+type BuildStatus string
+
+const (
+    BuildStatusPending   BuildStatus = "pending"
+    BuildStatusBuilding  BuildStatus = "building"
+    BuildStatusBuilt     BuildStatus = "built"
+    BuildStatusFailed    BuildStatus = "failed"
+)
+```
+
+### Dequeuing Jobs
+
+Workers poll for pending jobs:
+
+```go
+func (w *Worker) dequeueJob(ctx context.Context) (*BuildJob, error) {
+    // Use SELECT FOR UPDATE SKIP LOCKED for concurrent workers
+    query := `
+        UPDATE build_jobs
+        SET status = 'building',
+            started_at = NOW()
+        WHERE id = (
+            SELECT id
+            FROM build_jobs
+            WHERE status = 'pending'
+            ORDER BY created_at ASC
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1
+        )
+        RETURNING *
+    `
+    
+    var job BuildJob
+    err := w.db.QueryRowContext(ctx, query).Scan(&job)
+    if err == sql.ErrNoRows {
+        return nil, nil // No jobs available
+    }
+    if err != nil {
+        return nil, err
+    }
+    
+    return &job, nil
+}
+```
+
+<Aside type='tip'>
+`SELECT FOR UPDATE SKIP LOCKED` allows multiple workers to dequeue jobs concurrently without conflicts.
+</Aside>
+
+## Build Strategies
+
+### Strategy Detection
+
+Automatically detect the appropriate build strategy:
+
+```go
+func DetectBuildStrategy(repoPath string) (string, error) {
+    // Check for existing flake.nix
+    if fileExists(filepath.Join(repoPath, "flake.nix")) {
+        return "flake", nil
+    }
+    
+    // Check for Dockerfile
+    if fileExists(filepath.Join(repoPath, "Dockerfile")) {
+        return "dockerfile", nil
+    }
+    
+    // Detect language
+    if fileExists(filepath.Join(repoPath, "go.mod")) {
+        return "auto-go", nil
+    }
+    
+    if fileExists(filepath.Join(repoPath, "Cargo.toml")) {
+        return "auto-rust", nil
+    }
+    
+    if fileExists(filepath.Join(repoPath, "package.json")) {
+        return "auto-node", nil
+    }
+    
+    if fileExists(filepath.Join(repoPath, "requirements.txt")) ||
+       fileExists(filepath.Join(repoPath, "pyproject.toml")) {
+        return "auto-python", nil
+    }
+    
+    // Fall back to nixpacks
+    return "nixpacks", nil
+}
+```
+
+### Strategy Execution
+
+Each strategy has its own execution path:
+
+```go
+func (w *Worker) executeBuild(ctx context.Context, job *BuildJob, repoPath string) (string, error) {
+    switch job.BuildStrategy {
+    case "flake":
+        return w.buildWithFlake(ctx, repoPath)
+    case "auto-go":
+        return w.buildAutoGo(ctx, job, repoPath)
+    case "auto-rust":
+        return w.buildAutoRust(ctx, job, repoPath)
+    case "auto-node":
+        return w.buildAutoNode(ctx, job, repoPath)
+    case "auto-python":
+        return w.buildAutoPython(ctx, job, repoPath)
+    case "dockerfile":
+        return w.buildWithDockerfile(ctx, repoPath)
+    case "nixpacks":
+        return w.buildWithNixpacks(ctx, repoPath)
+    default:
+        return "", fmt.Errorf("unknown build strategy: %s", job.BuildStrategy)
+    }
+}
+```
+
+## Nix Build Process
+
+### Flake Generation
+
+For auto-strategies, generate a flake.nix:
+
+```go
+func (w *Worker) generateFlake(job *BuildJob, repoPath string) error {
+    // Load template
+    tmpl, err := template.ParseFiles("templates/go.nix.tmpl")
+    if err != nil {
+        return err
+    }
+    
+    // Prepare template data
+    data := struct {
+        AppName     string
+        Version     string
+        BuildTags   []string
+        LDFlags     string
+        CGOEnabled  string
+    }{
+        AppName:    job.ServiceName,
+        Version:    "0.1.0",
+        BuildTags:  []string{"netgo"},
+        LDFlags:    "-s -w",
+        CGOEnabled: "0",
+    }
+    
+    // Write flake.nix
+    f, err := os.Create(filepath.Join(repoPath, "flake.nix"))
+    if err != nil {
+        return err
+    }
+    defer f.Close()
+    
+    return tmpl.Execute(f, data)
+}
+```
+
+### Nix Build Execution
+
+Execute the Nix build:
+
+```go
+func (w *Worker) buildWithNix(ctx context.Context, repoPath string) (string, error) {
+    // Run nix build
+    cmd := exec.CommandContext(ctx, "nix", "build", ".#default", "--json")
+    cmd.Dir = repoPath
+    
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        return "", fmt.Errorf("nix build failed: %w\n%s", err, output)
+    }
+    
+    // Parse output to get store path
+    var results []struct {
+        Outputs struct {
+            Out string `json:"out"`
+        } `json:"outputs"`
+    }
+    
+    if err := json.Unmarshal(output, &results); err != nil {
+        return "", err
+    }
+    
+    if len(results) == 0 {
+        return "", fmt.Errorf("no build outputs")
+    }
+    
+    return results[0].Outputs.Out, nil
+}
+```
+
+### Build Output
+
+Nix builds produce store paths:
+
+```
+/nix/store/abc123xyz...-myapp-0.1.0
+```
+
+This path contains the built artifact and all its dependencies.
+
+## OCI Image Creation
+
+### Building OCI Images
+
+For OCI deployments, create container images:
+
+```go
+func (w *Worker) buildOCIImage(ctx context.Context, storePath string, job *BuildJob) (string, error) {
+    // Create OCI image from Nix store path
+    imageName := fmt.Sprintf("%s/%s:%s", 
+        w.registry, 
+        job.ServiceName, 
+        job.DeploymentID[:8])
+    
+    // Use nix2container or similar tool
+    cmd := exec.CommandContext(ctx,
+        "nix", "run", "nixpkgs#nix2container", "--",
+        "build",
+        "--name", imageName,
+        "--tag", "latest",
+        storePath,
+    )
+    
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        return "", fmt.Errorf("OCI build failed: %w\n%s", err, output)
+    }
+    
+    return imageName, nil
+}
+```
+
+### Dockerfile Builds
+
+For Dockerfile strategy:
+
+```go
+func (w *Worker) buildWithDockerfile(ctx context.Context, repoPath string) (string, error) {
+    imageName := fmt.Sprintf("%s/%s:%s",
+        w.registry,
+        job.ServiceName,
+        job.DeploymentID[:8])
+    
+    // Build with Podman
+    cmd := exec.CommandContext(ctx,
+        "podman", "build",
+        "-t", imageName,
+        "-f", "Dockerfile",
+        ".",
+    )
+    cmd.Dir = repoPath
+    
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        return "", fmt.Errorf("docker build failed: %w\n%s", err, output)
+    }
+    
+    return imageName, nil
+}
+```
+
+## Attic Integration
+
+### Pushing to Attic
+
+Push Nix store paths to Attic cache:
+
+```go
+func (w *Worker) pushToAttic(ctx context.Context, storePath string) error {
+    // Configure Attic
+    cmd := exec.CommandContext(ctx,
+        "attic", "push",
+        w.atticCache,
+        storePath,
+    )
+    
+    // Set authentication
+    cmd.Env = append(os.Environ(),
+        fmt.Sprintf("ATTIC_TOKEN=%s", w.atticToken),
+    )
+    
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        return fmt.Errorf("attic push failed: %w\n%s", err, output)
+    }
+    
+    log.Printf("Pushed to Attic: %s", storePath)
+    return nil
+}
+```
+
+### Attic Configuration
+
+```bash
+# Configure Attic cache
+attic login narvana https://attic.example.com $ATTIC_TOKEN
+
+# Push artifact
+attic push narvana /nix/store/abc123...-myapp
+
+# Verify push
+attic cache info narvana
+```
+
+### Cache Benefits
+
+**For Build Workers**:
+- Reuse dependencies across builds
+- Faster subsequent builds
+- Reduced network usage
+
+**For Node Agents**:
+- Fast artifact fetching
+- Cache locality optimization
+- Reduced deployment time
+
+## Build Workspace Management
+
+### Workspace Creation
+
+Create isolated build workspaces:
+
+```go
+func (w *Worker) createWorkspace(job *BuildJob) (string, error) {
+    // Create temporary directory
+    workspace := filepath.Join(w.workDir, job.ID)
+    
+    if err := os.MkdirAll(workspace, 0755); err != nil {
+        return "", err
+    }
+    
+    return workspace, nil
+}
+```
+
+### Repository Cloning
+
+Clone source repository:
+
+```go
+func (w *Worker) cloneRepository(ctx context.Context, job *BuildJob, workspace string) error {
+    // Clone with depth 1 for speed
+    cmd := exec.CommandContext(ctx,
+        "git", "clone",
+        "--depth", "1",
+        "--branch", job.GitRef,
+        job.GitRepo,
+        workspace,
+    )
+    
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        return fmt.Errorf("git clone failed: %w\n%s", err, output)
+    }
+    
+    return nil
+}
+```
+
+### Workspace Cleanup
+
+Clean up after build:
+
+```go
+func (w *Worker) cleanupWorkspace(workspace string) error {
+    return os.RemoveAll(workspace)
+}
+
+// Cleanup with defer
+func (w *Worker) processBuildJob(ctx context.Context, job *BuildJob) error {
+    workspace, err := w.createWorkspace(job)
+    if err != nil {
+        return err
+    }
+    defer w.cleanupWorkspace(workspace)
+    
+    // Build process...
+    return nil
+}
+```
+
+## Build Logging
+
+### Log Streaming
+
+Stream build logs in real-time:
+
+```go
+func (w *Worker) streamBuildLogs(ctx context.Context, job *BuildJob, cmd *exec.Cmd) error {
+    // Create pipes for stdout and stderr
+    stdout, err := cmd.StdoutPipe()
+    if err != nil {
+        return err
+    }
+    
+    stderr, err := cmd.StderrPipe()
+    if err != nil {
+        return err
+    }
+    
+    // Start command
+    if err := cmd.Start(); err != nil {
+        return err
+    }
+    
+    // Stream logs
+    go w.streamLogs(job.ID, "stdout", stdout)
+    go w.streamLogs(job.ID, "stderr", stderr)
+    
+    return cmd.Wait()
+}
+
+func (w *Worker) streamLogs(jobID string, source string, reader io.Reader) {
+    scanner := bufio.NewScanner(reader)
+    for scanner.Scan() {
+        line := scanner.Text()
+        
+        // Store in database
+        w.appendBuildLog(jobID, source, line)
+        
+        // Optionally stream via SSE
+        w.broadcastLog(jobID, source, line)
+    }
+}
+```
+
+### Log Storage
+
+Store logs in database:
+
+```go
+func (w *Worker) appendBuildLog(jobID string, source string, line string) error {
+    query := `
+        UPDATE build_jobs
+        SET logs = logs || $1
+        WHERE id = $2
+    `
+    
+    logLine := fmt.Sprintf("[%s] %s\n", source, line)
+    _, err := w.db.Exec(query, logLine, jobID)
+    return err
+}
+```
+
+## Error Handling
+
+### Build Failures
+
+Handle build failures gracefully:
+
+```go
+func (w *Worker) handleBuildFailure(ctx context.Context, job *BuildJob, err error) {
+    // Update job status
+    query := `
+        UPDATE build_jobs
+        SET status = 'failed',
+            completed_at = NOW(),
+            error = $1
+        WHERE id = $2
+    `
+    
+    w.db.ExecContext(ctx, query, err.Error(), job.ID)
+    
+    // Update deployment status
+    w.updateDeploymentStatus(ctx, job.DeploymentID, "failed", err.Error())
+    
+    // Send notification
+    w.notifyBuildFailure(job, err)
+}
+```
+
+### Retry Logic
+
+Retry transient failures:
+
+```go
+func (w *Worker) buildWithRetry(ctx context.Context, job *BuildJob) error {
+    maxRetries := 3
+    backoff := 5 * time.Second
+    
+    for attempt := 0; attempt < maxRetries; attempt++ {
+        err := w.executeBuild(ctx, job)
+        if err == nil {
+            return nil
+        }
+        
+        // Check if error is retryable
+        if !isRetryable(err) {
+            return err
+        }
+        
+        log.Printf("Build failed (attempt %d/%d): %v", 
+            attempt+1, maxRetries, err)
+        
+        if attempt < maxRetries-1 {
+            time.Sleep(backoff)
+            backoff *= 2
+        }
+    }
+    
+    return fmt.Errorf("build failed after %d attempts", maxRetries)
+}
+
+func isRetryable(err error) bool {
+    // Network errors, temporary failures, etc.
+    return strings.Contains(err.Error(), "network") ||
+           strings.Contains(err.Error(), "timeout") ||
+           strings.Contains(err.Error(), "temporary")
+}
+```
+
+## Concurrency
+
+### Worker Pool
+
+Run multiple workers concurrently:
+
+```go
+func (w *Worker) Run(ctx context.Context) error {
+    // Create worker pool
+    var wg sync.WaitGroup
+    
+    for i := 0; i < w.maxConcurrency; i++ {
+        wg.Add(1)
+        go func(workerID int) {
+            defer wg.Done()
+            w.runWorker(ctx, workerID)
+        }(i)
+    }
+    
+    wg.Wait()
+    return nil
+}
+
+func (w *Worker) runWorker(ctx context.Context, workerID int) {
+    log.Printf("Worker %d started", workerID)
+    
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        default:
+            job, err := w.dequeueJob(ctx)
+            if err != nil {
+                log.Printf("Worker %d: dequeue error: %v", workerID, err)
+                time.Sleep(time.Second)
+                continue
+            }
+            
+            if job == nil {
+                // No jobs available
+                time.Sleep(time.Second)
+                continue
+            }
+            
+            w.processBuildJob(ctx, job)
+        }
+    }
+}
+```
+
+### Resource Limits
+
+Limit concurrent builds:
+
+```go
+type WorkerConfig struct {
+    MaxConcurrency int           // Max concurrent builds
+    WorkDir        string         // Build workspace directory
+    BuildTimeout   time.Duration  // Build timeout
+}
+
+var DefaultConfig = &WorkerConfig{
+    MaxConcurrency: 4,
+    WorkDir:        "/tmp/narvana-builds",
+    BuildTimeout:   30 * time.Minute,
+}
+```
+
+## Monitoring
+
+### Build Metrics
+
+Track build performance:
+
+```go
+type BuildMetrics struct {
+    TotalBuilds      int64
+    SuccessfulBuilds int64
+    FailedBuilds     int64
+    AverageBuildTime time.Duration
+    CacheHitRate     float64
+}
+
+func (w *Worker) recordBuildMetrics(job *BuildJob, duration time.Duration, success bool) {
+    w.metrics.TotalBuilds++
+    
+    if success {
+        w.metrics.SuccessfulBuilds++
+    } else {
+        w.metrics.FailedBuilds++
+    }
+    
+    // Update average
+    w.metrics.AverageBuildTime = 
+        (w.metrics.AverageBuildTime + duration) / 2
+}
+```
+
+### Health Checks
+
+Expose worker health:
+
+```go
+func (w *Worker) HealthCheck() error {
+    // Check workspace directory
+    if _, err := os.Stat(w.workDir); err != nil {
+        return fmt.Errorf("workspace directory unavailable: %w", err)
+    }
+    
+    // Check Nix availability
+    if _, err := exec.LookPath("nix"); err != nil {
+        return fmt.Errorf("nix not found: %w", err)
+    }
+    
+    // Check Attic connectivity
+    if err := w.checkAtticConnection(); err != nil {
+        return fmt.Errorf("attic unreachable: %w", err)
+    }
+    
+    return nil
+}
+```
+
+## Configuration
+
+### Worker Configuration
+
+```go
+type WorkerConfig struct {
+    // Concurrency
+    MaxConcurrency int
+    
+    // Workspace
+    WorkDir string
+    
+    // Timeouts
+    BuildTimeout time.Duration
+    CloneTimeout time.Duration
+    
+    // Attic
+    AtticEndpoint string
+    AtticCache    string
+    AtticToken    string
+    
+    // Registry (for OCI images)
+    Registry string
+}
+```
+
+### Environment Variables
+
+```bash
+# Worker settings
+WORKER_MAX_CONCURRENCY=4
+WORKER_WORKDIR=/tmp/narvana-builds
+WORKER_BUILD_TIMEOUT=30m
+
+# Attic settings
+ATTIC_ENDPOINT=https://attic.example.com
+ATTIC_CACHE=narvana
+ATTIC_TOKEN=secret-token
+
+# Registry settings
+REGISTRY=registry.example.com
+```
+
+## Next Steps
+
+- [Scheduler Design](/docs/developer-guide/scheduler-design) - Learn about deployment scheduling
+- [gRPC Protocol](/docs/developer-guide/grpc-protocol) - Understand node communication
+- [Testing](/docs/developer-guide/testing) - Write tests for build workers
+- [Contributing](/docs/developer-guide/contributing) - Start contributing

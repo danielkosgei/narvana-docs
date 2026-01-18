@@ -1,0 +1,651 @@
+---
+title: 'Database Services'
+description: 'Learn how to provision and manage database services in Narvana'
+category: 'user-guide'
+order: 6
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Overview
+
+Narvana provides built-in support for provisioning and managing database services. Databases are treated as special services within your application, with automatic connection string generation and dependency management.
+
+## Supported Databases
+
+| Database | Versions | Use Case |
+|----------|----------|----------|
+| PostgreSQL | 13, 14, 15, 16 | Relational data, ACID compliance |
+| MySQL | 5.7, 8.0 | Relational data, wide compatibility |
+| MariaDB | 10.6, 10.11 | MySQL alternative, enhanced features |
+| MongoDB | 5.0, 6.0, 7.0 | Document storage, flexible schemas |
+| Redis | 6.2, 7.0, 7.2 | Caching, sessions, pub/sub |
+| SQLite | 3.x | Development, embedded databases |
+
+## Creating Database Services
+
+### PostgreSQL
+
+Create a PostgreSQL database service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "postgres",
+    "buildStrategy": "auto-database",
+    "databaseType": "postgresql",
+    "databaseVersion": "15",
+    "resourceTier": "medium",
+    "env": {
+      "POSTGRES_DB": "myapp",
+      "POSTGRES_USER": "myapp",
+      "POSTGRES_PASSWORD": "secure-password-here"
+    }
+  }'
+```
+
+#### Configuration Options
+
+**Required:**
+- `POSTGRES_DB`: Database name
+- `POSTGRES_USER`: Database user
+- `POSTGRES_PASSWORD`: User password
+
+**Optional:**
+- `POSTGRES_INITDB_ARGS`: Additional initdb arguments
+- `POSTGRES_HOST_AUTH_METHOD`: Authentication method (default: md5)
+
+#### Connection String Format
+
+```
+postgresql://myapp:secure-password-here@postgres:5432/myapp
+```
+
+### MySQL
+
+Create a MySQL database service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "mysql",
+    "buildStrategy": "auto-database",
+    "databaseType": "mysql",
+    "databaseVersion": "8.0",
+    "resourceTier": "medium",
+    "env": {
+      "MYSQL_DATABASE": "myapp",
+      "MYSQL_USER": "myapp",
+      "MYSQL_PASSWORD": "secure-password-here",
+      "MYSQL_ROOT_PASSWORD": "root-password-here"
+    }
+  }'
+```
+
+#### Configuration Options
+
+**Required:**
+- `MYSQL_DATABASE`: Database name
+- `MYSQL_USER`: Database user
+- `MYSQL_PASSWORD`: User password
+- `MYSQL_ROOT_PASSWORD`: Root user password
+
+**Optional:**
+- `MYSQL_ROOT_HOST`: Host for root user (default: %)
+- `MYSQL_ALLOW_EMPTY_PASSWORD`: Allow empty root password (not recommended)
+
+#### Connection String Format
+
+```
+mysql://myapp:secure-password-here@mysql:3306/myapp
+```
+
+### MariaDB
+
+Create a MariaDB database service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "mariadb",
+    "buildStrategy": "auto-database",
+    "databaseType": "mariadb",
+    "databaseVersion": "10.11",
+    "resourceTier": "medium",
+    "env": {
+      "MARIADB_DATABASE": "myapp",
+      "MARIADB_USER": "myapp",
+      "MARIADB_PASSWORD": "secure-password-here",
+      "MARIADB_ROOT_PASSWORD": "root-password-here"
+    }
+  }'
+```
+
+#### Configuration Options
+
+Similar to MySQL, with `MARIADB_` prefix instead of `MYSQL_`.
+
+#### Connection String Format
+
+```
+mariadb://myapp:secure-password-here@mariadb:3306/myapp
+```
+
+### MongoDB
+
+Create a MongoDB database service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "mongodb",
+    "buildStrategy": "auto-database",
+    "databaseType": "mongodb",
+    "databaseVersion": "7.0",
+    "resourceTier": "medium",
+    "env": {
+      "MONGO_INITDB_DATABASE": "myapp",
+      "MONGO_INITDB_ROOT_USERNAME": "admin",
+      "MONGO_INITDB_ROOT_PASSWORD": "secure-password-here"
+    }
+  }'
+```
+
+#### Configuration Options
+
+**Required:**
+- `MONGO_INITDB_ROOT_USERNAME`: Root username
+- `MONGO_INITDB_ROOT_PASSWORD`: Root password
+
+**Optional:**
+- `MONGO_INITDB_DATABASE`: Initial database name
+
+#### Connection String Format
+
+```
+mongodb://admin:secure-password-here@mongodb:27017/myapp?authSource=admin
+```
+
+### Redis
+
+Create a Redis cache service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "redis",
+    "buildStrategy": "auto-database",
+    "databaseType": "redis",
+    "databaseVersion": "7.2",
+    "resourceTier": "small",
+    "env": {
+      "REDIS_PASSWORD": "secure-password-here"
+    }
+  }'
+```
+
+#### Configuration Options
+
+**Optional:**
+- `REDIS_PASSWORD`: Password for authentication
+- `REDIS_MAXMEMORY`: Maximum memory (e.g., "256mb")
+- `REDIS_MAXMEMORY_POLICY`: Eviction policy (e.g., "allkeys-lru")
+
+#### Connection String Format
+
+```
+redis://:secure-password-here@redis:6379
+```
+
+### SQLite
+
+Create a SQLite database (development only):
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "sqlite",
+    "buildStrategy": "auto-database",
+    "databaseType": "sqlite",
+    "resourceTier": "nano",
+    "env": {
+      "SQLITE_DATABASE": "/data/myapp.db"
+    }
+  }'
+```
+
+<Aside type='caution'>
+SQLite is suitable for development and testing only. For production, use PostgreSQL, MySQL, or MongoDB.
+</Aside>
+
+#### Connection String Format
+
+```
+sqlite:///data/myapp.db
+```
+
+## Using Database Services
+
+### Service Dependencies
+
+Declare database dependencies in your application services:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "api",
+    "buildStrategy": "auto-go",
+    "gitUrl": "https://github.com/username/my-api.git",
+    "dependencies": ["postgres"],
+    "env": {
+      "DATABASE_URL": "${postgres.connectionString}"
+    }
+  }'
+```
+
+### Connection String Variables
+
+Narvana automatically injects connection information:
+
+#### Full Connection String
+
+```json
+{
+  "env": {
+    "DATABASE_URL": "${postgres.connectionString}"
+  }
+}
+```
+
+Expands to:
+```
+postgresql://myapp:secure-password-here@postgres:5432/myapp
+```
+
+#### Individual Components
+
+```json
+{
+  "env": {
+    "DB_HOST": "${postgres.host}",
+    "DB_PORT": "${postgres.port}",
+    "DB_NAME": "${postgres.database}",
+    "DB_USER": "${postgres.username}",
+    "DB_PASSWORD": "${postgres.password}"
+  }
+}
+```
+
+Expands to:
+```json
+{
+  "DB_HOST": "postgres",
+  "DB_PORT": "5432",
+  "DB_NAME": "myapp",
+  "DB_USER": "myapp",
+  "DB_PASSWORD": "secure-password-here"
+}
+```
+
+### Multiple Databases
+
+Applications can depend on multiple databases:
+
+```json
+{
+  "name": "api",
+  "dependencies": ["postgres", "redis"],
+  "env": {
+    "DATABASE_URL": "${postgres.connectionString}",
+    "REDIS_URL": "${redis.connectionString}"
+  }
+}
+```
+
+## Data Persistence
+
+### Volume Mounts
+
+Database data is automatically persisted using volumes:
+
+- **PostgreSQL**: `/var/lib/postgresql/data`
+- **MySQL**: `/var/lib/mysql`
+- **MariaDB**: `/var/lib/mysql`
+- **MongoDB**: `/data/db`
+- **Redis**: `/data`
+- **SQLite**: Custom path specified in `SQLITE_DATABASE`
+
+### Backup and Restore
+
+#### Manual Backup
+
+**PostgreSQL:**
+```bash
+# Backup
+pg_dump -h postgres-host -U myapp myapp > backup.sql
+
+# Restore
+psql -h postgres-host -U myapp myapp < backup.sql
+```
+
+**MySQL/MariaDB:**
+```bash
+# Backup
+mysqldump -h mysql-host -u myapp -p myapp > backup.sql
+
+# Restore
+mysql -h mysql-host -u myapp -p myapp < backup.sql
+```
+
+**MongoDB:**
+```bash
+# Backup
+mongodump --host mongodb-host --username admin --password pass --db myapp --out backup/
+
+# Restore
+mongorestore --host mongodb-host --username admin --password pass --db myapp backup/myapp/
+```
+
+#### Automated Backups
+
+Set up a backup service:
+
+```json
+{
+  "name": "backup",
+  "buildStrategy": "auto-python",
+  "gitUrl": "https://github.com/username/backup-script.git",
+  "dependencies": ["postgres"],
+  "env": {
+    "DATABASE_URL": "${postgres.connectionString}",
+    "BACKUP_SCHEDULE": "0 2 * * *",
+    "BACKUP_RETENTION": "7"
+  }
+}
+```
+
+## Resource Recommendations
+
+### PostgreSQL
+
+| Use Case | Tier | CPU | Memory |
+|----------|------|-----|--------|
+| Development | small | 500m | 512Mi |
+| Small production | medium | 1000m | 1Gi |
+| Medium production | large | 2000m | 2Gi |
+| Large production | xlarge | 4000m | 4Gi |
+
+### MySQL/MariaDB
+
+Similar to PostgreSQL recommendations.
+
+### MongoDB
+
+| Use Case | Tier | CPU | Memory |
+|----------|------|-----|--------|
+| Development | small | 500m | 512Mi |
+| Small production | medium | 1000m | 1Gi |
+| Medium production | large | 2000m | 2Gi |
+| Large production | xlarge | 4000m | 4Gi |
+
+### Redis
+
+| Use Case | Tier | CPU | Memory |
+|----------|------|-----|--------|
+| Session storage | small | 500m | 512Mi |
+| Cache (small) | small | 500m | 512Mi |
+| Cache (medium) | medium | 1000m | 1Gi |
+| Cache (large) | large | 2000m | 2Gi |
+
+<Aside type='tip'>
+Databases benefit from generous memory allocation for caching. Consider using a larger tier than your application services.
+</Aside>
+
+## Database Configuration
+
+### PostgreSQL Tuning
+
+Add custom PostgreSQL configuration:
+
+```json
+{
+  "env": {
+    "POSTGRES_DB": "myapp",
+    "POSTGRES_USER": "myapp",
+    "POSTGRES_PASSWORD": "secure-password",
+    "POSTGRES_INITDB_ARGS": "-E UTF8 --locale=en_US.UTF-8"
+  }
+}
+```
+
+### MySQL Tuning
+
+Add custom MySQL configuration:
+
+```json
+{
+  "env": {
+    "MYSQL_DATABASE": "myapp",
+    "MYSQL_USER": "myapp",
+    "MYSQL_PASSWORD": "secure-password",
+    "MYSQL_ROOT_PASSWORD": "root-password"
+  }
+}
+```
+
+### Redis Configuration
+
+Configure Redis memory and eviction:
+
+```json
+{
+  "env": {
+    "REDIS_PASSWORD": "secure-password",
+    "REDIS_MAXMEMORY": "512mb",
+    "REDIS_MAXMEMORY_POLICY": "allkeys-lru"
+  }
+}
+```
+
+## Security Best Practices
+
+### Strong Passwords
+
+Use strong, unique passwords for database credentials:
+
+```bash
+# Generate a secure password
+openssl rand -base64 32
+```
+
+Store passwords in secrets, not plain environment variables:
+
+```json
+{
+  "secrets": {
+    "POSTGRES_PASSWORD": "secret:postgres-password"
+  }
+}
+```
+
+See [Secrets Management](/docs/user-guide/secrets-management) for details.
+
+### Network Isolation
+
+Database services are only accessible within the application:
+
+- Services in the same application can connect
+- Services in other applications cannot connect
+- External access requires explicit configuration
+
+### Regular Updates
+
+Keep database versions up to date:
+
+1. Test updates in development first
+2. Backup data before updating
+3. Update the `databaseVersion` field
+4. Deploy the updated service
+
+### Access Control
+
+Use least-privilege principles:
+
+- Create separate users for different services
+- Grant only necessary permissions
+- Use read-only users where possible
+- Rotate credentials regularly
+
+## Monitoring
+
+### Database Metrics
+
+Monitor database performance:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/deployments/dep_xyz789/metrics \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Key metrics to watch:
+
+- **CPU usage**: High CPU may indicate slow queries
+- **Memory usage**: Databases benefit from memory for caching
+- **Disk I/O**: High I/O may indicate indexing issues
+- **Connection count**: Monitor for connection leaks
+
+### Query Performance
+
+**PostgreSQL:**
+```sql
+-- Slow queries
+SELECT * FROM pg_stat_statements 
+ORDER BY total_time DESC 
+LIMIT 10;
+```
+
+**MySQL:**
+```sql
+-- Enable slow query log
+SET GLOBAL slow_query_log = 'ON';
+SET GLOBAL long_query_time = 2;
+```
+
+**MongoDB:**
+```javascript
+// Enable profiling
+db.setProfilingLevel(1, { slowms: 100 })
+
+// View slow queries
+db.system.profile.find().sort({ ts: -1 }).limit(10)
+```
+
+## Troubleshooting
+
+### "Connection refused" Error
+
+Database service isn't running or not ready:
+
+1. Check service status: `GET /v1/apps/{appId}/services/{serviceName}`
+2. Check deployment logs: `GET /v1/deployments/{deploymentId}/logs`
+3. Verify database is in "running" state
+4. Check health checks are passing
+
+### "Authentication failed" Error
+
+Incorrect credentials:
+
+1. Verify environment variables are correct
+2. Check for typos in username/password
+3. Ensure connection string uses correct credentials
+4. Check if password contains special characters that need escaping
+
+### "Database does not exist" Error
+
+Database wasn't created:
+
+1. Verify `POSTGRES_DB` / `MYSQL_DATABASE` is set
+2. Check database initialization logs
+3. Manually create database if needed
+
+### "Too many connections" Error
+
+Connection pool exhausted:
+
+1. Check application connection pool settings
+2. Ensure connections are properly closed
+3. Increase database connection limit
+4. Scale database resources
+
+### Slow Query Performance
+
+Database is slow:
+
+1. Check resource usage (CPU, memory)
+2. Analyze slow queries
+3. Add appropriate indexes
+4. Consider increasing database resources
+5. Optimize application queries
+
+## Migration Strategies
+
+### From Existing Database
+
+#### Export Data
+
+**PostgreSQL:**
+```bash
+pg_dump -h old-host -U user dbname > dump.sql
+```
+
+**MySQL:**
+```bash
+mysqldump -h old-host -u user -p dbname > dump.sql
+```
+
+#### Import to Narvana
+
+1. Create database service in Narvana
+2. Wait for service to be running
+3. Import data:
+
+**PostgreSQL:**
+```bash
+psql -h narvana-postgres-host -U myapp myapp < dump.sql
+```
+
+**MySQL:**
+```bash
+mysql -h narvana-mysql-host -u myapp -p myapp < dump.sql
+```
+
+### Zero-Downtime Migration
+
+1. Set up replication from old database to Narvana
+2. Monitor replication lag
+3. Switch application to read from Narvana
+4. Verify data consistency
+5. Switch writes to Narvana
+6. Decommission old database
+
+## Next Steps
+
+- [Manage secrets for database credentials](/docs/user-guide/secrets-management)
+- [Configure resource allocation](/docs/user-guide/resource-management)
+- [Set up application dependencies](/docs/user-guide/applications-services)
+- [Deploy your application](/docs/user-guide/deployments)

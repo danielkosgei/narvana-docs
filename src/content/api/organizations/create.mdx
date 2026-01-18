@@ -1,0 +1,52 @@
+---
+title: 'Create Organization'
+description: 'Create a new organization'
+endpoint: '/v1/orgs'
+method: 'POST'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/v1/orgs"
+  description="Create a new organization. The authenticated user becomes the organization owner."
+  auth={true}
+/>
+
+## Request Body
+
+```json
+{
+  "name": "My New Organization",
+  "slug": "my-new-org"
+}
+```
+
+## Response (201 Created)
+
+```json
+{
+  "id": "org_new123",
+  "name": "My New Organization",
+  "slug": "my-new-org",
+  "createdAt": "2024-01-17T10:00:00Z",
+  "updatedAt": "2024-01-17T10:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X POST http://localhost:8080/api/v1/orgs \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My New Organization",
+    "slug": "my-new-org"
+  }'
+```
+

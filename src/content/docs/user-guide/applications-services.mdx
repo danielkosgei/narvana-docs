@@ -1,0 +1,516 @@
+---
+title: 'Applications & Services'
+description: 'Learn how to create and manage applications and services in Narvana'
+category: 'user-guide'
+order: 2
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## Overview
+
+In Narvana, **applications** are logical groupings of related **services**. This structure helps you organize your deployments and manage dependencies between different components of your system.
+
+## Understanding the Hierarchy
+
+<Diagram code={`
+graph TB
+    App[Application]
+    S1[Service: API]
+    S2[Service: Worker]
+    S3[Service: Database]
+    
+    App --> S1
+    App --> S2
+    App --> S3
+    
+    S1 -.->|depends on| S3
+    S2 -.->|depends on| S3
+    
+    style App fill:#4f46e5
+    style S1 fill:#059669
+    style S2 fill:#059669
+    style S3 fill:#db2777
+`} caption="Application and Service Hierarchy" />
+
+- **Application**: A container for related services (e.g., "my-blog", "api-platform")
+- **Service**: A deployable component (e.g., "web", "api", "worker", "postgres")
+- **Dependencies**: Services can depend on other services within the same application
+
+## Applications
+
+### Creating an Application
+
+Create a new application to group your services:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "my-blog",
+    "description": "Personal blog application"
+  }'
+```
+
+Response:
+```json
+{
+  "id": "app_abc123",
+  "name": "my-blog",
+  "description": "Personal blog application",
+  "organizationId": "org_xyz789",
+  "createdAt": "2025-01-17T10:00:00Z",
+  "updatedAt": "2025-01-17T10:00:00Z"
+}
+```
+
+<Aside type='note'>
+Application names must be unique within your organization and can only contain lowercase letters, numbers, and hyphens.
+</Aside>
+
+### Listing Applications
+
+View all your applications:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "apps": [
+    {
+      "id": "app_abc123",
+      "name": "my-blog",
+      "description": "Personal blog application",
+      "serviceCount": 3,
+      "createdAt": "2025-01-17T10:00:00Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+### Getting Application Details
+
+Retrieve detailed information about a specific application:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "id": "app_abc123",
+  "name": "my-blog",
+  "description": "Personal blog application",
+  "organizationId": "org_xyz789",
+  "services": [
+    {
+      "name": "web",
+      "buildStrategy": "auto-node",
+      "status": "running"
+    },
+    {
+      "name": "postgres",
+      "buildStrategy": "auto-database",
+      "status": "running"
+    }
+  ],
+  "createdAt": "2025-01-17T10:00:00Z",
+  "updatedAt": "2025-01-17T10:30:00Z"
+}
+```
+
+### Updating an Application
+
+Update application metadata:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "description": "Personal blog with comments and analytics"
+  }'
+```
+
+### Deleting an Application
+
+Delete an application and all its services:
+
+```bash
+curl -X DELETE https://your-narvana-instance.com/v1/apps/app_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+<Aside type='caution'>
+Deleting an application will delete all its services and stop all running deployments. This action cannot be undone.
+</Aside>
+
+## Services
+
+Services are the deployable units within an application. Each service represents a single component like a web server, API, worker process, or database.
+
+### Creating a Service
+
+Create a new service within an application:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "buildStrategy": "auto-node",
+    "gitUrl": "https://github.com/username/my-blog.git",
+    "gitBranch": "main",
+    "resourceTier": "small",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "3000"
+    }
+  }'
+```
+
+Response:
+```json
+{
+  "id": "svc_def456",
+  "appId": "app_abc123",
+  "name": "web",
+  "buildStrategy": "auto-node",
+  "gitUrl": "https://github.com/username/my-blog.git",
+  "gitBranch": "main",
+  "resourceTier": "small",
+  "status": "pending",
+  "createdAt": "2025-01-17T10:15:00Z"
+}
+```
+
+### Service Configuration Options
+
+#### Required Fields
+
+- `name`: Service name (unique within the application)
+- `buildStrategy`: How to build the service (see [Build Strategies](/docs/user-guide/build-strategies))
+- `gitUrl`: Git repository URL
+
+#### Optional Fields
+
+- `gitBranch`: Git branch to deploy (default: "main")
+- `gitPath`: Subdirectory within the repository (for monorepos)
+- `resourceTier`: Resource allocation tier (default: "small")
+- `resources`: Direct CPU/memory specification (alternative to tier)
+- `env`: Environment variables as key-value pairs
+- `secrets`: Secret references (see [Secrets Management](/docs/user-guide/secrets-management))
+- `domains`: Custom domains for the service
+- `port`: Port the service listens on (default: auto-detected)
+- `healthCheck`: Health check configuration
+- `replicas`: Number of instances to run (default: 1)
+
+### Listing Services
+
+List all services in an application:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "services": [
+    {
+      "name": "web",
+      "buildStrategy": "auto-node",
+      "status": "running",
+      "replicas": 1,
+      "createdAt": "2025-01-17T10:15:00Z"
+    },
+    {
+      "name": "postgres",
+      "buildStrategy": "auto-database",
+      "status": "running",
+      "replicas": 1,
+      "createdAt": "2025-01-17T10:20:00Z"
+    }
+  ]
+}
+```
+
+### Getting Service Details
+
+Get detailed information about a specific service:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+```json
+{
+  "id": "svc_def456",
+  "appId": "app_abc123",
+  "name": "web",
+  "buildStrategy": "auto-node",
+  "gitUrl": "https://github.com/username/my-blog.git",
+  "gitBranch": "main",
+  "resourceTier": "small",
+  "status": "running",
+  "env": {
+    "NODE_ENV": "production",
+    "PORT": "3000"
+  },
+  "currentDeployment": {
+    "id": "dep_ghi789",
+    "version": "v1.2.3",
+    "status": "running",
+    "deployedAt": "2025-01-17T11:00:00Z"
+  },
+  "createdAt": "2025-01-17T10:15:00Z",
+  "updatedAt": "2025-01-17T11:00:00Z"
+}
+```
+
+### Updating a Service
+
+Update service configuration:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceTier": "medium",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "3000",
+      "LOG_LEVEL": "info"
+    }
+  }'
+```
+
+<Aside type='note'>
+Configuration changes don't automatically trigger a new deployment. You need to explicitly deploy the service for changes to take effect.
+</Aside>
+
+### Deleting a Service
+
+Delete a service from an application:
+
+```bash
+curl -X DELETE https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Service Dependencies
+
+Services can depend on other services within the same application. Dependencies ensure services start in the correct order and can reference each other.
+
+### Defining Dependencies
+
+Specify dependencies when creating or updating a service:
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "api",
+    "buildStrategy": "auto-go",
+    "gitUrl": "https://github.com/username/my-api.git",
+    "dependencies": ["postgres", "redis"],
+    "env": {
+      "DATABASE_URL": "${postgres.connectionString}",
+      "REDIS_URL": "${redis.connectionString}"
+    }
+  }'
+```
+
+### Dependency Resolution
+
+Narvana automatically:
+
+1. **Starts dependencies first**: Ensures postgres and redis are running before starting the api service
+2. **Injects connection strings**: Replaces `${service.connectionString}` with actual connection details
+3. **Handles failures**: If a dependency fails, dependent services won't start
+
+### Connection String Variables
+
+For database services, Narvana provides automatic connection string injection:
+
+- `${serviceName.connectionString}`: Full connection string
+- `${serviceName.host}`: Database host
+- `${serviceName.port}`: Database port
+- `${serviceName.database}`: Database name
+- `${serviceName.username}`: Database username
+- `${serviceName.password}`: Database password
+
+Example:
+```json
+{
+  "env": {
+    "DATABASE_URL": "${postgres.connectionString}",
+    "DB_HOST": "${postgres.host}",
+    "DB_PORT": "${postgres.port}"
+  }
+}
+```
+
+## Service Types
+
+### Web Services
+
+Services that handle HTTP traffic:
+
+```json
+{
+  "name": "web",
+  "buildStrategy": "auto-node",
+  "port": 3000,
+  "domains": ["blog.example.com"],
+  "healthCheck": {
+    "path": "/health",
+    "interval": 30,
+    "timeout": 5
+  }
+}
+```
+
+### Worker Services
+
+Background job processors:
+
+```json
+{
+  "name": "worker",
+  "buildStrategy": "auto-python",
+  "replicas": 3,
+  "env": {
+    "QUEUE_URL": "${redis.connectionString}"
+  }
+}
+```
+
+### Database Services
+
+Managed database instances:
+
+```json
+{
+  "name": "postgres",
+  "buildStrategy": "auto-database",
+  "databaseType": "postgresql",
+  "databaseVersion": "15",
+  "resourceTier": "medium"
+}
+```
+
+See [Database Services](/docs/user-guide/database-services) for more details.
+
+## Environment Variables
+
+### Setting Environment Variables
+
+Environment variables are set at the service level:
+
+```bash
+curl -X PATCH https://your-narvana-instance.com/v1/apps/app_abc123/services/web \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "env": {
+      "NODE_ENV": "production",
+      "API_KEY": "your-api-key",
+      "LOG_LEVEL": "info"
+    }
+  }'
+```
+
+### Built-in Variables
+
+Narvana automatically provides these environment variables:
+
+- `NARVANA_APP_ID`: Application ID
+- `NARVANA_APP_NAME`: Application name
+- `NARVANA_SERVICE_ID`: Service ID
+- `NARVANA_SERVICE_NAME`: Service name
+- `NARVANA_DEPLOYMENT_ID`: Current deployment ID
+- `NARVANA_NODE_ID`: Node where the service is running
+
+### Secret Variables
+
+For sensitive data, use secrets instead of plain environment variables:
+
+```json
+{
+  "secrets": {
+    "DATABASE_PASSWORD": "secret:db-password",
+    "API_SECRET": "secret:api-secret"
+  }
+}
+```
+
+See [Secrets Management](/docs/user-guide/secrets-management) for details.
+
+## Best Practices
+
+### Application Organization
+
+- **One app per project**: Group related services in a single application
+- **Logical naming**: Use descriptive names like "blog", "api-platform", "analytics"
+- **Environment separation**: Use separate applications for dev, staging, and production
+
+### Service Design
+
+- **Single responsibility**: Each service should do one thing well
+- **Stateless services**: Design services to be stateless for easy scaling
+- **Health checks**: Always implement health check endpoints
+- **Graceful shutdown**: Handle SIGTERM signals properly
+
+### Dependencies
+
+- **Minimize dependencies**: Only depend on services you actually need
+- **Avoid circular dependencies**: Service A → B → A is not allowed
+- **Use connection pooling**: For database connections
+
+### Resource Allocation
+
+- **Start small**: Begin with the "small" tier and scale up as needed
+- **Monitor usage**: Check resource utilization before upgrading
+- **Right-size databases**: Database services often need more resources
+
+## Troubleshooting
+
+### "Service name already exists"
+
+Service names must be unique within an application. Choose a different name or delete the existing service first.
+
+### "Invalid build strategy"
+
+Ensure you're using a supported build strategy. See [Build Strategies](/docs/user-guide/build-strategies) for the full list.
+
+### "Dependency not found"
+
+The service you're depending on doesn't exist. Create the dependency service first, then create the dependent service.
+
+### "Circular dependency detected"
+
+You've created a circular dependency (A → B → A). Redesign your services to avoid circular references.
+
+## Next Steps
+
+- [Deploy your services](/docs/user-guide/deployments)
+- [Configure build strategies](/docs/user-guide/build-strategies)
+- [Set up databases](/docs/user-guide/database-services)
+- [Manage secrets](/docs/user-guide/secrets-management)

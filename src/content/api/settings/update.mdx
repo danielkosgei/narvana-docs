@@ -1,0 +1,70 @@
+---
+title: 'Update System Settings'
+description: 'Update system-wide settings'
+endpoint: '/v1/settings'
+method: 'PATCH'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="PATCH"
+  path="/v1/settings"
+  description="Update system-wide settings. Only administrators can perform this action."
+  auth={true}
+/>
+
+## Request Body
+
+```json
+{
+  "registrationEnabled": false,
+  "inviteOnly": true,
+  "defaultResourceTier": "medium"
+}
+```
+
+### Parameters
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `registrationEnabled` | boolean | Enable/disable user registration |
+| `inviteOnly` | boolean | Require invitation codes for registration |
+| `defaultResourceTier` | string | Default resource tier for new services |
+| `maxAppsPerOrg` | integer | Maximum applications per organization |
+| `maxServicesPerApp` | integer | Maximum services per application |
+| `buildTimeout` | integer | Build timeout in seconds |
+| `deploymentTimeout` | integer | Deployment timeout in seconds |
+
+## Response (200 OK)
+
+```json
+{
+  "registrationEnabled": false,
+  "inviteOnly": true,
+  "defaultResourceTier": "medium",
+  "updatedAt": "2024-01-17T10:30:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/settings \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "registrationEnabled": false
+  }'
+```
+
+## Notes
+
+- Requires admin role
+- Only provided fields will be updated
+- Some settings may require system restart
+- Changes take effect immediately unless noted
+

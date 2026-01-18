@@ -1,0 +1,712 @@
+---
+title: 'Build System'
+description: 'Understand Nix flake generation, code generation, and build commands in Narvana'
+category: 'developer-guide'
+order: 4
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## Overview
+
+Narvana's build system is designed around Nix for reproducible builds and code generation for protocol buffers and templates. This guide explains how the build system works and how to use it effectively.
+
+## Nix Flake Generation
+
+The core of Narvana's build system is automatic Nix flake generation. When a user deploys an application, the build worker analyzes the source code and generates an appropriate `flake.nix` file.
+
+### Build Strategy Detection
+
+<Diagram code={`
+flowchart TD
+    Start([Source Code]) --> HasFlake{Has flake.nix?}
+    
+    HasFlake -->|Yes| UseFlake[Use Existing Flake]
+    HasFlake -->|No| HasDockerfile{Has Dockerfile?}
+    
+    HasDockerfile -->|Yes| UseDockerfile[Build with Docker]
+    HasDockerfile -->|No| DetectLang[Detect Language]
+    
+    DetectLang --> CheckGo{Has go.mod?}
+    DetectLang --> CheckRust{Has Cargo.toml?}
+    DetectLang --> CheckNode{Has package.json?}
+    DetectLang --> CheckPython{Has requirements.txt<br/>or pyproject.toml?}
+    
+    CheckGo -->|Yes| AutoGo[Generate Go Flake]
+    CheckRust -->|Yes| AutoRust[Generate Rust Flake]
+    CheckNode -->|Yes| AutoNode[Generate Node.js Flake]
+    CheckPython -->|Yes| AutoPython[Generate Python Flake]
+    
+    CheckGo -->|No| CheckRust
+    CheckRust -->|No| CheckNode
+    CheckNode -->|No| CheckPython
+    CheckPython -->|No| Nixpacks[Use Nixpacks]
+    
+    UseFlake --> Build([Execute Nix Build])
+    UseDockerfile --> DockerBuild([Execute Docker Build])
+    AutoGo --> Build
+    AutoRust --> Build
+    AutoNode --> Build
+    AutoPython --> Build
+    Nixpacks --> Build
+    
+    Build --> Push([Push to Attic])
+    DockerBuild --> Push
+    
+    style UseFlake fill:#4f46e5
+    style AutoGo fill:#7c3aed
+    style AutoRust fill:#7c3aed
+    style AutoNode fill:#7c3aed
+    style AutoPython fill:#7c3aed
+    style Build fill:#059669
+`} caption="Build Strategy Detection Flow" />
+
+### Auto-Generated Flakes
+
+#### Go Applications (`auto-go`)
+
+**Detection**: Presence of `go.mod` file
+
+**Generated Flake**:
+```nix
+{
+  description = "Auto-generated Go application";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+      in
+      {
+        packages.default = pkgs.buildGoModule {
+          pname = "myapp";
+          version = "0.1.0";
+          src = ./.;
+          vendorHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+          
+          # Build flags from service config
+          ldflags = [ "-s" "-w" "-X main.version=0.1.0" ];
+          tags = [ "netgo" ];
+          
+          # CGO settings
+          CGO_ENABLED = "0";
+        };
+      });
+}
+```
+
+**Features**:
+- Automatic `vendorHash` calculation
+- Support for build tags
+- Support for ldflags
+- CGO configuration
+- Cross-compilation support
+
+#### Rust Applications (`auto-rust`)
+
+**Detection**: Presence of `Cargo.toml` file
+
+**Generated Flake**:
+```nix
+{
+  description = "Auto-generated Rust application";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+    rust-overlay.url = "github:oxalica/rust-overlay";
+  };
+
+  outputs = { self, nixpkgs, flake-utils, rust-overlay }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        overlays = [ (import rust-overlay) ];
+        pkgs = import nixpkgs { inherit system overlays; };
+        rustToolchain = pkgs.rust-bin.stable.latest.default;
+      in
+      {
+        packages.default = pkgs.rustPlatform.buildRustPackage {
+          pname = "myapp";
+          version = "0.1.0";
+          src = ./.;
+          cargoLock.lockFile = ./Cargo.lock;
+          
+          nativeBuildInputs = with pkgs; [ rustToolchain ];
+        };
+      });
+}
+```
+
+**Features**:
+- Rust toolchain management
+- Cargo.lock integration
+- Native dependencies
+- Release optimizations
+
+#### Node.js Applications (`auto-node`)
+
+**Detection**: Presence of `package.json` file
+
+**Generated Flake**:
+```nix
+{
+  description = "Auto-generated Node.js application";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+        nodejs = pkgs.nodejs_20;
+      in
+      {
+        packages.default = pkgs.buildNpmPackage {
+          pname = "myapp";
+          version = "0.1.0";
+          src = ./.;
+          npmDepsHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+          
+          nodejs = nodejs;
+          
+          buildPhase = ''
+            npm run build
+          '';
+          
+          installPhase = ''
+            mkdir -p $out
+            cp -r dist/* $out/
+            cp package.json $out/
+          '';
+        };
+      });
+}
+```
+
+**Features**:
+- Node.js version selection
+- npm/yarn/pnpm support
+- Build script execution
+- Production dependencies only
+
+#### Python Applications (`auto-python`)
+
+**Detection**: Presence of `requirements.txt` or `pyproject.toml`
+
+**Generated Flake**:
+```nix
+{
+  description = "Auto-generated Python application";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+        python = pkgs.python311;
+        pythonPackages = python.pkgs;
+      in
+      {
+        packages.default = pythonPackages.buildPythonApplication {
+          pname = "myapp";
+          version = "0.1.0";
+          src = ./.;
+          
+          propagatedBuildInputs = with pythonPackages; [
+            # Dependencies from requirements.txt
+          ];
+          
+          format = "pyproject";
+        };
+      });
+}
+```
+
+**Features**:
+- Python version selection
+- pip/poetry/setuptools support
+- Virtual environment isolation
+- Dependency resolution
+
+#### Database Services (`auto-database`)
+
+**Detection**: Service type set to database
+
+**Generated Flake**:
+```nix
+{
+  description = "Auto-generated database service";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+      in
+      {
+        packages.default = pkgs.writeShellScriptBin "start-postgres" ''
+          ${pkgs.postgresql_15}/bin/postgres \
+            -D /var/lib/postgresql/data \
+            -c listen_addresses='*' \
+            -c port=5432
+        '';
+      });
+}
+```
+
+**Supported Databases**:
+- PostgreSQL (14, 15, 16)
+- MySQL (8.0)
+- MariaDB (10, 11)
+- MongoDB (6.0, 7.0)
+- Redis (6, 7)
+- SQLite (3)
+
+### Flake Template System
+
+Templates are stored in `internal/builder/templates/`:
+
+```
+templates/
+├── go.nix.tmpl              # Go application template
+├── rust.nix.tmpl            # Rust application template
+├── node.nix.tmpl            # Node.js application template
+├── python.nix.tmpl          # Python application template
+├── database.nix.tmpl        # Database service template
+└── entrypoint.sh.tmpl       # Container entrypoint template
+```
+
+**Template Variables**:
+- `{{.AppName}}`: Application name
+- `{{.Version}}`: Version string
+- `{{.BuildTags}}`: Go build tags
+- `{{.LDFlags}}`: Go linker flags
+- `{{.CGOEnabled}}`: CGO setting
+- `{{.Dependencies}}`: Language-specific dependencies
+
+### Build Execution
+
+<Diagram code={`
+sequenceDiagram
+    participant Worker as Build Worker
+    participant Git as Git Repository
+    participant Nix as Nix Builder
+    participant Attic as Attic Cache
+    participant DB as Database
+    
+    Worker->>Git: Clone repository
+    Git-->>Worker: Source code
+    
+    Worker->>Worker: Detect build strategy
+    Worker->>Worker: Generate flake.nix
+    
+    Worker->>Nix: nix build .#default
+    Nix->>Nix: Fetch dependencies
+    Nix->>Nix: Execute build
+    Nix-->>Worker: Build artifact
+    
+    Worker->>Attic: Push artifact
+    Attic-->>Worker: Artifact URL
+    
+    Worker->>DB: Update deployment status
+    DB-->>Worker: Success
+    
+    Worker->>Worker: Clean up workspace
+`} caption="Build Execution Flow" />
+
+**Build Steps**:
+
+1. **Clone Repository**
+   ```bash
+   git clone --depth 1 --branch main https://github.com/user/repo.git
+   ```
+
+2. **Detect Strategy**
+   - Check for existing `flake.nix`
+   - Check for `Dockerfile`
+   - Detect language from project files
+
+3. **Generate Flake** (if needed)
+   - Load appropriate template
+   - Substitute variables
+   - Write `flake.nix` to workspace
+
+4. **Execute Build**
+   ```bash
+   nix build .#default --json
+   ```
+
+5. **Push to Attic**
+   ```bash
+   attic push narvana /nix/store/abc123...-myapp
+   ```
+
+6. **Update Status**
+   - Mark deployment as `built`
+   - Store artifact path
+   - Record build logs
+
+## Code Generation
+
+### Protocol Buffers
+
+Narvana uses gRPC for node communication. Protocol buffer definitions are in `api/proto/`.
+
+**Proto Files**:
+```
+api/proto/
+├── agent.proto              # Node agent service
+├── deployment.proto         # Deployment messages
+├── node.proto               # Node messages
+└── common.proto             # Common types
+```
+
+**Example Proto**:
+```protobuf
+syntax = "proto3";
+
+package narvana.v1;
+
+option go_package = "github.com/narvanalabs/control-plane/api/proto";
+
+service AgentService {
+  rpc Deploy(DeployRequest) returns (DeployResponse);
+  rpc Stop(StopRequest) returns (StopResponse);
+  rpc GetStatus(StatusRequest) returns (StatusResponse);
+  rpc StreamLogs(LogRequest) returns (stream LogChunk);
+}
+
+message DeployRequest {
+  string deployment_id = 1;
+  string artifact = 2;
+  BuildType build_type = 3;
+  DeploymentConfig config = 4;
+}
+
+message DeployResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+enum BuildType {
+  BUILD_TYPE_UNSPECIFIED = 0;
+  BUILD_TYPE_OCI = 1;
+  BUILD_TYPE_PURE_NIX = 2;
+}
+```
+
+**Generate Go Code**:
+```bash
+# From control-plane or node-agent directory
+make proto
+
+# This runs:
+protoc --go_out=. --go_opt=paths=source_relative \
+       --go-grpc_out=. --go-grpc_opt=paths=source_relative \
+       api/proto/*.proto
+```
+
+**Generated Files**:
+- `*.pb.go`: Message type definitions
+- `*_grpc.pb.go`: Service client and server stubs
+
+<Aside type='tip'>
+Always regenerate protobuf code after modifying `.proto` files. Both control-plane and node-agent must use the same protocol definitions.
+</Aside>
+
+### Templ Templates (Web UI)
+
+The control plane web UI uses [templ](https://templ.guide/) for type-safe HTML templates.
+
+**Template Files**:
+```
+web/
+├── components/
+│   ├── header.templ         # Header component
+│   ├── sidebar.templ        # Sidebar navigation
+│   └── card.templ           # Card component
+├── layouts/
+│   └── base.templ           # Base layout
+└── pages/
+    ├── dashboard.templ      # Dashboard page
+    ├── apps.templ           # Apps list page
+    └── deployments.templ    # Deployments page
+```
+
+**Example Template**:
+```templ
+package components
+
+templ Header(title string) {
+  <header class="bg-white shadow">
+    <div class="max-w-7xl mx-auto py-6 px-4">
+      <h1 class="text-3xl font-bold text-gray-900">
+        { title }
+      </h1>
+    </div>
+  </header>
+}
+```
+
+**Generate Go Code**:
+```bash
+cd web
+templ generate
+
+# Or with watch mode for development
+templ generate --watch
+```
+
+**Generated Files**:
+- `*_templ.go`: Go functions that render HTML
+
+**Usage in Go**:
+```go
+package main
+
+import (
+    "github.com/narvanalabs/control-plane/web/components"
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    component := components.Header("Dashboard")
+    component.Render(r.Context(), w)
+}
+```
+
+## Build Commands
+
+### Control Plane
+
+**Build all binaries**:
+```bash
+make build
+# Outputs: bin/api, bin/worker, bin/web
+```
+
+**Build specific binary**:
+```bash
+go build -o bin/api ./cmd/api
+go build -o bin/worker ./cmd/worker
+go build -o bin/web ./cmd/web
+```
+
+**Development mode** (with live reload):
+```bash
+make dev-api      # API server with air
+make dev-worker   # Build worker
+make dev-web      # Web UI with templ watch
+make dev-all      # All services with overmind
+```
+
+**Run tests**:
+```bash
+make test         # All tests
+make test-unit    # Unit tests only
+make test-property # Property-based tests only
+```
+
+**Code generation**:
+```bash
+make proto        # Generate protobuf code
+cd web && templ generate  # Generate templ code
+```
+
+**Linting**:
+```bash
+make lint         # Run golangci-lint
+```
+
+**Database migrations**:
+```bash
+make migrate-up   # Apply migrations
+make migrate-down # Rollback last migration
+make db-status    # Check migration status
+```
+
+### Node Agent
+
+**Build binary**:
+```bash
+make build
+# Outputs: bin/agent
+```
+
+**Development mode**:
+```bash
+make dev
+# Runs agent with development config
+```
+
+**Run tests**:
+```bash
+make test         # All tests
+make test-property # Property-based tests only
+```
+
+**Code generation**:
+```bash
+make proto        # Generate protobuf code
+```
+
+**Linting**:
+```bash
+make lint         # Run golangci-lint
+```
+
+## Build Optimization
+
+### Nix Build Caching
+
+**Local Cache**:
+- Nix automatically caches builds in `/nix/store`
+- Subsequent builds reuse cached artifacts
+- Cache is content-addressed (deterministic)
+
+**Attic Binary Cache**:
+- Shared cache across nodes
+- Reduces build times significantly
+- Automatic cache locality optimization
+
+**Cache Configuration**:
+```bash
+# Push to Attic after build
+attic push narvana /nix/store/abc123...-myapp
+
+# Configure substituters
+nix build --option substituters "http://attic.example.com"
+```
+
+### Go Build Optimization
+
+**Build Flags**:
+```bash
+# Reduce binary size
+go build -ldflags="-s -w" -o bin/api ./cmd/api
+
+# Static linking
+CGO_ENABLED=0 go build -o bin/api ./cmd/api
+
+# Cross-compilation
+GOOS=linux GOARCH=amd64 go build -o bin/api ./cmd/api
+```
+
+**Module Caching**:
+```bash
+# Download dependencies
+go mod download
+
+# Vendor dependencies (optional)
+go mod vendor
+```
+
+### Docker Build Optimization
+
+**Multi-stage Builds**:
+```dockerfile
+# Build stage
+FROM golang:1.24 AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o api ./cmd/api
+
+# Runtime stage
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates
+COPY --from=builder /app/api /usr/local/bin/
+ENTRYPOINT ["api"]
+```
+
+**Layer Caching**:
+- Copy `go.mod` and `go.sum` first
+- Download dependencies before copying source
+- Leverage Docker layer cache
+
+## Troubleshooting
+
+### Nix Build Failures
+
+**Hash mismatch**:
+```bash
+# Update vendorHash or npmDepsHash
+nix build --impure  # Temporarily allow impure builds
+# Copy the correct hash from error message
+```
+
+**Missing dependencies**:
+```nix
+# Add to buildInputs or nativeBuildInputs
+buildInputs = with pkgs; [
+  pkg-config
+  openssl
+];
+```
+
+**Flake evaluation errors**:
+```bash
+# Check flake syntax
+nix flake check
+
+# Show flake outputs
+nix flake show
+```
+
+### Protobuf Generation Issues
+
+**protoc not found**:
+```bash
+# Ensure you're in nix develop shell
+which protoc
+
+# Or install globally
+go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+```
+
+**Import errors**:
+```protobuf
+// Use correct import paths
+import "api/proto/common.proto";
+
+// Set correct go_package option
+option go_package = "github.com/narvanalabs/control-plane/api/proto";
+```
+
+### Build Performance
+
+**Slow Nix builds**:
+- Enable parallel builds: `nix build --max-jobs auto`
+- Use binary cache: Configure Attic substituter
+- Increase build timeout: `--option timeout 7200`
+
+**Slow Go builds**:
+- Use build cache: `GOCACHE=/path/to/cache`
+- Enable module cache: `GOMODCACHE=/path/to/cache`
+- Parallel compilation: `go build -p 8`
+
+## Next Steps
+
+- [Testing](/docs/developer-guide/testing) - Learn about the testing strategy
+- [gRPC Protocol](/docs/developer-guide/grpc-protocol) - Understand node communication
+- [Build Workers](/docs/developer-guide/build-workers) - Deep dive into build workers
+- [Contributing](/docs/developer-guide/contributing) - Start contributing

@@ -1,0 +1,174 @@
+---
+title: 'Introduction to Narvana'
+description: 'Learn what Narvana is and how it can help you deploy applications with ease'
+category: 'getting-started'
+order: 1
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## What is Narvana?
+
+Narvana is a self-hosted Platform-as-a-Service (PaaS) that enables you to deploy and manage applications on your own infrastructure with the power and reliability of Nix. It provides a complete solution for building, deploying, and running containerized applications across distributed compute nodes.
+
+Think of Narvana as your own Heroku or Railway, but with the reproducibility guarantees of Nix and the flexibility of running on your own hardware.
+
+## Key Concepts
+
+### Platform-as-a-Service (PaaS)
+
+A PaaS abstracts away infrastructure management, allowing you to focus on your application code. With Narvana, you simply push your code, and the platform handles:
+
+- **Building** your application into deployable artifacts
+- **Scheduling** deployments across available compute nodes
+- **Running** your services with proper resource allocation
+- **Managing** databases and other backing services
+- **Routing** traffic to your applications
+
+### Nix: Reproducible Builds
+
+Narvana leverages [Nix](https://nixos.org/), a powerful package manager and build system that guarantees reproducible builds. This means:
+
+- **Deterministic builds**: The same source code always produces the same output
+- **Dependency isolation**: Each build has exactly the dependencies it needs
+- **Binary caching**: Built artifacts can be cached and shared across nodes
+- **Rollback capability**: Previous versions are always available
+
+<Aside type='tip'>
+Don't worry if you're new to Nix! Narvana provides auto-detection for common languages (Go, Rust, Node.js, Python) so you can get started without writing Nix code.
+</Aside>
+
+### Podman: Container Runtime
+
+Narvana uses [Podman](https://podman.io/) as its container runtime. Podman is a daemonless, rootless container engine that provides:
+
+- **Security**: Rootless containers by default
+- **Compatibility**: OCI-compliant, works with Docker images
+- **Simplicity**: No daemon required, direct integration with systemd
+
+## Architecture Overview
+
+Narvana consists of two main components:
+
+### Control Plane
+
+The control plane is the central management server that:
+
+- Accepts API requests for application management
+- Orchestrates builds using Nix
+- Schedules deployments across nodes
+- Manages user authentication and multi-tenancy
+- Stores deployment state and configuration
+
+### Node Agent
+
+Node agents run on compute nodes and:
+
+- Communicate with the control plane via gRPC
+- Execute deployments on their local node
+- Manage running containers with Podman
+- Report node status and capacity
+- Support both OCI and pure Nix deployment modes
+
+<Diagram code={`
+graph TB
+    User[User/API Client]
+    CP[Control Plane]
+    BW[Build Workers]
+    Cache[Binary Cache<br/>Attic]
+    N1[Node Agent 1]
+    N2[Node Agent 2]
+    N3[Node Agent N]
+    
+    User -->|API Requests| CP
+    CP -->|Build Jobs| BW
+    BW -->|Store Artifacts| Cache
+    CP <-->|gRPC Stream| N1
+    CP <-->|gRPC Stream| N2
+    CP <-->|gRPC Stream| N3
+    N1 -->|Pull Artifacts| Cache
+    N2 -->|Pull Artifacts| Cache
+    N3 -->|Pull Artifacts| Cache
+    
+    style CP fill:#4f46e5
+    style BW fill:#7c3aed
+    style Cache fill:#db2777
+    style N1 fill:#059669
+    style N2 fill:#059669
+    style N3 fill:#059669
+`} caption="Narvana System Architecture" />
+
+## Core Features
+
+### Multi-Tenancy
+
+Narvana supports multiple users and organizations with proper isolation:
+
+- User authentication with JWT tokens
+- Organization-based resource grouping
+- Role-based access control
+- Per-organization resource quotas
+
+### Flexible Build Strategies
+
+Choose the build strategy that fits your application:
+
+- **Nix Flakes**: Full control with Nix expressions
+- **Auto-detection**: Automatic builds for Go, Rust, Node.js, Python
+- **Dockerfile**: Use existing Docker builds
+- **Nixpacks**: Heroku-style buildpacks with Nix
+
+### Distributed Scheduling
+
+The scheduler intelligently places deployments across nodes:
+
+- Resource-aware placement (CPU, memory)
+- Cache locality optimization
+- Node health monitoring
+- Automatic failover
+
+### Secrets Management
+
+Secure secrets handling with SOPS:
+
+- Age-encrypted secrets
+- Automatic decryption at deployment
+- Environment variable injection
+- Key rotation support
+
+### Database Provisioning
+
+Built-in support for common databases:
+
+- PostgreSQL, MySQL, MariaDB
+- MongoDB, Redis
+- SQLite for development
+- Automatic connection string generation
+
+## Why Narvana?
+
+### Reproducibility
+
+Nix ensures that builds are reproducible across environments. No more "works on my machine" problems.
+
+### Self-Hosted
+
+You control your infrastructure and data. Deploy on bare metal, VMs, or cloud instances.
+
+### Developer-Friendly
+
+Simple API, clear documentation, and sensible defaults get you productive quickly.
+
+### Production-Ready
+
+Built with Go for performance and reliability. gRPC for efficient node communication. Battle-tested technologies throughout.
+
+## Next Steps
+
+Ready to get started? Continue to the [Installation Guide](/docs/getting-started/installation) to set up Narvana, or jump to the [Quick Start](/docs/getting-started/quick-start) for a hands-on walkthrough.
+
+For a deeper understanding of Narvana's concepts, see [Core Concepts](/docs/getting-started/core-concepts).
+
+To learn about the system architecture in detail, visit the [Architecture Overview](/docs/developer-guide/architecture-overview) in the Developer Guide.

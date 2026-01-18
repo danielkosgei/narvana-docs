@@ -1,0 +1,60 @@
+---
+interface Props {
+  code: string
+  caption?: string
+  id?: string
+}
+
+const { code, caption, id } = Astro.props
+const diagramId = id || `diagram-${Math.random().toString(36).substring(2, 11)}`
+---
+
+<div class='diagram-container my-8 rounded-lg border bg-card p-6 shadow-sm'>
+  <div class='mermaid' id={diagramId}>
+    {code}
+  </div>
+  {caption && (
+    <p class='diagram-caption mt-4 text-center text-sm text-muted-foreground italic'>
+      {caption}
+    </p>
+  )}
+</div>
+
+<script>
+  // Dynamically import mermaid to avoid SSR issues
+  if (typeof window !== 'undefined') {
+    import('mermaid').then((module) => {
+      const mermaid = module.default
+      mermaid.initialize({ 
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#659EB9',
+          primaryTextColor: '#fff',
+          primaryBorderColor: '#7C0000',
+          lineColor: '#F8B229',
+          secondaryColor: '#006100',
+          tertiaryColor: '#fff'
+        }
+      })
+      mermaid.run()
+    })
+  }
+</script>
+
+<style>
+  .diagram-container {
+    overflow-x: auto;
+  }
+  
+  .mermaid {
+    display: flex;
+    justify-content: center;
+    min-height: 200px;
+  }
+  
+  @media (max-width: 640px) {
+    .mermaid {
+      font-size: 12px;
+    }
+  }
+</style>

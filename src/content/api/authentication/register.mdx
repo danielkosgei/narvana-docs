@@ -1,0 +1,298 @@
+---
+title: 'Register New User'
+description: 'Register a new user account in the Narvana system'
+endpoint: '/auth/register'
+method: 'POST'
+auth: false
+order: 3
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/auth/register"
+  description="Register a new user account. Registration must be enabled in system settings and the system must already be initialized."
+  auth={false}
+/>
+
+## Overview
+
+The register endpoint creates a new user account in the Narvana system. This endpoint is only available when:
+- The system has been initialized (at least one admin user exists)
+- Registration is enabled in system settings
+- No invitation code is required, or a valid invitation code is provided
+
+## Request Body
+
+```json
+{
+  "email": "user@example.com",
+  "password": "secure-password",
+  "name": "John Doe",
+  "inviteCode": "optional-invite-code"
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `email` | string | Yes | User email address (must be valid and unique) |
+| `password` | string | Yes | User password (minimum 8 characters) |
+| `name` | string | Yes | User display name |
+| `inviteCode` | string | No | Invitation code (required if invite-only mode is enabled) |
+
+## Response
+
+### Success Response (201 Created)
+
+```json
+{
+  "user": {
+    "id": "usr_def456",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "role": "user",
+    "organizationID": "org_xyz789",
+    "createdAt": "2024-01-17T11:00:00Z"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+### Response Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `user.id` | string | Unique user identifier |
+| `user.email` | string | User email address |
+| `user.name` | string | User display name |
+| `user.role` | string | User role (typically "user" for new registrations) |
+| `user.organizationID` | string | Organization the user belongs to |
+| `user.createdAt` | string | ISO 8601 timestamp of user creation |
+| `token` | string | JWT authentication token for immediate use |
+
+## Error Responses
+
+### 400 Bad Request - Validation Error
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request parameters",
+    "details": [
+      {
+        "field": "email",
+        "message": "Invalid email format"
+      },
+      {
+        "field": "password",
+        "message": "Password must be at least 8 characters"
+      }
+    ]
+  }
+}
+```
+
+### 403 Forbidden - Registration Disabled
+
+```json
+{
+  "error": {
+    "code": "REGISTRATION_DISABLED",
+    "message": "User registration is currently disabled"
+  }
+}
+```
+
+### 403 Forbidden - Invalid Invite Code
+
+```json
+{
+  "error": {
+    "code": "INVALID_INVITE_CODE",
+    "message": "The provided invitation code is invalid or has expired"
+  }
+}
+```
+
+### 409 Conflict - Email Already Exists
+
+```json
+{
+  "error": {
+    "code": "EMAIL_EXISTS",
+    "message": "An account with this email address already exists"
+  }
+}
+```
+
+### 412 Precondition Failed - System Not Initialized
+
+```json
+{
+  "error": {
+    "code": "SYSTEM_NOT_INITIALIZED",
+    "message": "System must be initialized first. Use /auth/setup endpoint."
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "SecurePassword123!",
+    "name": "John Doe"
+  }'
+```
+
+### JavaScript (fetch)
+
+```javascript
+const response = await fetch('http://localhost:8080/api/auth/register', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    email: 'user@example.com',
+    password: 'SecurePassword123!',
+    name: 'John Doe'
+  })
+});
+
+if (response.ok) {
+  const data = await response.json();
+  console.log('User registered:', data.user);
+  console.log('JWT token:', data.token);
+  // Store token for authenticated requests
+  localStorage.setItem('authToken', data.token);
+} else {
+  const error = await response.json();
+  console.error('Registration failed:', error.error.message);
+}
+```
+
+### Python (requests)
+
+```python
+import requests
+
+response = requests.post(
+    'http://localhost:8080/api/auth/register',
+    json={
+        'email': 'user@example.com',
+        'password': 'SecurePassword123!',
+        'name': 'John Doe'
+    }
+)
+
+if response.status_code == 201:
+    data = response.json()
+    print(f"User registered: {data['user']}")
+    print(f"JWT token: {data['token']}")
+else:
+    error = response.json()
+    print(f"Registration failed: {error['error']['message']}")
+```
+
+### With Invite Code
+
+```bash
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "SecurePassword123!",
+    "name": "John Doe",
+    "inviteCode": "INVITE-2024-ABC123"
+  }'
+```
+
+## Registration Flow Example
+
+Complete registration flow with validation:
+
+```javascript
+async function registerUser(email, password, name, inviteCode = null) {
+  // Step 1: Check if registration is available
+  const checkResponse = await fetch('/api/auth/can-register');
+  const { canRegister, reason } = await checkResponse.json();
+
+  if (!canRegister) {
+    throw new Error(`Registration unavailable: ${reason}`);
+  }
+
+  // Step 2: Attempt registration
+  const registerData = { email, password, name };
+  if (inviteCode) {
+    registerData.inviteCode = inviteCode;
+  }
+
+  const response = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(registerData)
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error.message);
+  }
+
+  const data = await response.json();
+  
+  // Step 3: Store token and redirect
+  localStorage.setItem('authToken', data.token);
+  localStorage.setItem('userId', data.user.id);
+  
+  return data;
+}
+
+// Usage
+try {
+  const result = await registerUser(
+    'user@example.com',
+    'SecurePassword123!',
+    'John Doe'
+  );
+  console.log('Registration successful!', result.user);
+  window.location.href = '/dashboard';
+} catch (error) {
+  console.error('Registration failed:', error.message);
+}
+```
+
+## Password Requirements
+
+Passwords must meet the following requirements:
+- Minimum 8 characters
+- Recommended: Mix of uppercase, lowercase, numbers, and special characters
+- Cannot be a commonly used password
+- Cannot be the same as the email address
+
+## Notes
+
+- Check [GET /auth/can-register](/api/authentication/can-register) before showing registration forms
+- The returned JWT token is immediately valid for authenticated requests
+- New users are assigned to the default organization
+- Email addresses are case-insensitive and automatically normalized
+- Successful registration automatically logs the user in
+- Store the JWT token securely (e.g., httpOnly cookies or secure storage)
+
+## Related Endpoints
+
+- [GET /auth/can-register](/api/authentication/can-register) - Check if registration is available
+- [POST /auth/login](/api/authentication/login) - Login after registration
+- [POST /auth/setup](/api/authentication/setup) - Initial system setup
+- [GET /v1/user/profile](/api/users/profile) - Get user profile after registration
+

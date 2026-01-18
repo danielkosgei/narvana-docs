@@ -1,0 +1,52 @@
+---
+title: 'Rollback Deployment'
+description: 'Rollback to a previous successful deployment'
+endpoint: '/v1/deployments/\{deploymentID\}/rollback'
+method: 'POST'
+auth: true
+order: 6
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/v1/deployments/\{deploymentID\}/rollback"
+  description="Rollback a service to a previous successful deployment. This creates a new deployment using the previous version."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `deploymentID` | string | Deployment ID to rollback to |
+
+## Response (201 Created)
+
+```json
+{
+  "id": "dep_new123",
+  "appID": "app_abc123",
+  "serviceName": "web",
+  "status": "pending",
+  "gitCommit": "previous_commit",
+  "rolledBackFrom": "dep_failed456",
+  "createdAt": "2024-01-17T10:10:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X POST http://localhost:8080/api/v1/deployments/dep_xyz123/rollback \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Notes
+
+- Can only rollback to successful deployments
+- Creates a new deployment with the previous version
+- Original deployment remains in history
+

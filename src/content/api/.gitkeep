@@ -1,0 +1,31 @@
+# API Reference Content
+
+This directory will contain API reference documentation pages.
+
+Each API endpoint should be documented in a separate markdown file with the following frontmatter:
+
+```yaml
+---
+title: "Endpoint Title"
+description: "Brief description of the endpoint"
+endpoint: "/v1/resource"
+method: "GET"
+auth: true
+order: 1
+tags: ["api", "resource"]
+draft: false
+---
+```
+
+## Directory Structure
+
+Organize API documentation by resource type:
+- authentication/
+- applications/
+- services/
+- deployments/
+- builds/
+- nodes/
+- organizations/
+- users/
+- settings/

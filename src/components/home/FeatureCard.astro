@@ -1,0 +1,23 @@
+---
+interface Props {
+  icon: string
+  title: string
+  description: string
+}
+
+const { icon, title, description } = Astro.props
+---
+
+<div class='feature-card group rounded-lg border bg-card p-6 shadow-sm transition-all hover:shadow-md hover:border-primary/50'>
+  <div class='flex flex-col gap-y-4'>
+    <div class='feature-icon text-4xl' role='img' aria-label={title}>
+      {icon}
+    </div>
+    <h3 class='feature-title text-xl font-semibold group-hover:text-primary transition-colors'>
+      {title}
+    </h3>
+    <p class='feature-description text-muted-foreground text-sm leading-relaxed'>
+      {description}
+    </p>
+  </div>
+</div>

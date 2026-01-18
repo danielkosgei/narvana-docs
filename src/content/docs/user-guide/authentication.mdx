@@ -1,0 +1,347 @@
+---
+title: 'Authentication'
+description: 'Learn how to authenticate with Narvana using registration, login, and API keys'
+category: 'user-guide'
+order: 1
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## Overview
+
+Narvana uses JWT (JSON Web Token) based authentication to secure API access. This guide covers the registration process, login flow, and API key usage for programmatic access.
+
+## Initial Setup
+
+When you first deploy Narvana, you need to create the initial admin user. This is a one-time setup process.
+
+### Check Setup Status
+
+Before registering, check if the system needs initial setup:
+
+```bash
+curl -X GET https://your-narvana-instance.com/auth/setup
+```
+
+Response:
+```json
+{
+  "needsSetup": true,
+  "canRegister": false
+}
+```
+
+- `needsSetup: true` means no admin user exists yet
+- `canRegister: false` means public registration is disabled
+
+### Create Initial Admin User
+
+If `needsSetup` is true, create the first admin user:
+
+```bash
+curl -X POST https://your-narvana-instance.com/auth/setup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "admin",
+    "email": "admin@example.com",
+    "password": "secure-password-here"
+  }'
+```
+
+Response:
+```json
+{
+  "user": {
+    "id": "usr_abc123",
+    "username": "admin",
+    "email": "admin@example.com",
+    "role": "admin",
+    "createdAt": "2025-01-17T10:00:00Z"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+<Aside type='caution'>
+The setup endpoint is only available when no users exist. After creating the first user, this endpoint becomes unavailable for security.
+</Aside>
+
+## User Registration
+
+After initial setup, new users can register if registration is enabled by the admin.
+
+### Check Registration Status
+
+```bash
+curl -X GET https://your-narvana-instance.com/auth/can-register
+```
+
+Response:
+```json
+{
+  "canRegister": true
+}
+```
+
+### Register a New User
+
+If registration is enabled:
+
+```bash
+curl -X POST https://your-narvana-instance.com/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "developer",
+    "email": "dev@example.com",
+    "password": "secure-password"
+  }'
+```
+
+Response:
+```json
+{
+  "user": {
+    "id": "usr_def456",
+    "username": "developer",
+    "email": "dev@example.com",
+    "role": "user",
+    "createdAt": "2025-01-17T11:00:00Z"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+<Aside type='note'>
+The response includes a JWT token that you can use immediately for API requests.
+</Aside>
+
+## Login
+
+To authenticate an existing user:
+
+```bash
+curl -X POST https://your-narvana-instance.com/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "developer",
+    "password": "secure-password"
+  }'
+```
+
+You can also login with email instead of username:
+
+```bash
+curl -X POST https://your-narvana-instance.com/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "dev@example.com",
+    "password": "secure-password"
+  }'
+```
+
+Response:
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expiresAt": "2025-01-24T11:00:00Z",
+  "user": {
+    "id": "usr_def456",
+    "username": "developer",
+    "email": "dev@example.com",
+    "role": "user"
+  }
+}
+```
+
+## Using JWT Tokens
+
+Once you have a JWT token, include it in the `Authorization` header for all API requests:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+### Token Expiration
+
+JWT tokens expire after a configured period (default: 7 days). When a token expires, you'll receive a 401 Unauthorized response:
+
+```json
+{
+  "error": "token expired",
+  "code": "AUTH_TOKEN_EXPIRED"
+}
+```
+
+Simply login again to get a new token.
+
+### Token Storage
+
+Store your JWT token securely:
+
+- **CLI tools**: Store in a config file with restricted permissions (chmod 600)
+- **Web applications**: Store in httpOnly cookies or secure storage
+- **Mobile apps**: Use platform-specific secure storage (Keychain, KeyStore)
+
+<Aside type='caution'>
+Never commit tokens to version control or expose them in client-side code.
+</Aside>
+
+## API Keys
+
+For programmatic access and CI/CD pipelines, you can use API keys instead of JWT tokens. API keys don't expire and can be revoked individually.
+
+### Creating an API Key
+
+```bash
+curl -X POST https://your-narvana-instance.com/v1/user/api-keys \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "CI/CD Pipeline",
+    "description": "Key for GitHub Actions deployments"
+  }'
+```
+
+Response:
+```json
+{
+  "id": "key_xyz789",
+  "name": "CI/CD Pipeline",
+  "description": "Key for GitHub Actions deployments",
+  "key": "nrv_live_abc123def456...",
+  "createdAt": "2025-01-17T12:00:00Z"
+}
+```
+
+<Aside type='caution'>
+The API key is only shown once during creation. Store it securely - you won't be able to retrieve it again.
+</Aside>
+
+### Using API Keys
+
+Use API keys the same way as JWT tokens:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/apps \
+  -H "Authorization: Bearer nrv_live_abc123def456..."
+```
+
+### Listing API Keys
+
+View all your API keys:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/user/api-keys \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN"
+```
+
+Response:
+```json
+{
+  "keys": [
+    {
+      "id": "key_xyz789",
+      "name": "CI/CD Pipeline",
+      "description": "Key for GitHub Actions deployments",
+      "createdAt": "2025-01-17T12:00:00Z",
+      "lastUsedAt": "2025-01-17T14:30:00Z"
+    }
+  ]
+}
+```
+
+<Aside type='note'>
+The actual key value is never returned after creation for security reasons.
+</Aside>
+
+### Revoking API Keys
+
+Revoke an API key when it's no longer needed:
+
+```bash
+curl -X DELETE https://your-narvana-instance.com/v1/user/api-keys/key_xyz789 \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN"
+```
+
+Response:
+```json
+{
+  "message": "API key revoked successfully"
+}
+```
+
+## Best Practices
+
+### Password Security
+
+- Use strong, unique passwords (minimum 12 characters)
+- Consider using a password manager
+- Enable 2FA if available (future feature)
+
+### Token Management
+
+- Rotate API keys periodically
+- Use separate API keys for different services
+- Revoke unused or compromised keys immediately
+- Set appropriate token expiration times
+
+### Access Control
+
+- Use the principle of least privilege
+- Create separate users for different team members
+- Use API keys for automation, JWT tokens for interactive use
+- Monitor API key usage through the dashboard
+
+## Troubleshooting
+
+### "Invalid credentials" Error
+
+If you receive an invalid credentials error:
+
+1. Verify your username/email is correct
+2. Check that your password is correct (passwords are case-sensitive)
+3. Ensure your account hasn't been disabled by an admin
+
+### "Token expired" Error
+
+Your JWT token has expired. Login again to get a new token:
+
+```bash
+curl -X POST https://your-narvana-instance.com/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "your-username",
+    "password": "your-password"
+  }'
+```
+
+### "Registration disabled" Error
+
+Public registration is disabled. Contact your Narvana administrator to:
+
+- Enable public registration, or
+- Create an account for you manually
+
+### "Setup already completed" Error
+
+The initial setup has already been completed. Use the regular login endpoint instead:
+
+```bash
+curl -X POST https://your-narvana-instance.com/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "your-username",
+    "password": "your-password"
+  }'
+```
+
+## Next Steps
+
+Now that you're authenticated, you can:
+
+- [Create your first application](/docs/user-guide/applications-services)
+- [Deploy a service](/docs/user-guide/deployments)
+- [Explore the API reference](/api)

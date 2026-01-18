@@ -1,0 +1,605 @@
+---
+title: 'Architecture Overview'
+description: 'Understand the system architecture, component interactions, and deployment flows in Narvana'
+category: 'developer-guide'
+order: 1
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## System Architecture
+
+Narvana is built as a distributed system with a centralized control plane and multiple node agents. The architecture is designed for scalability, reliability, and efficient resource utilization.
+
+### High-Level Overview
+
+<Diagram code={`
+graph TB
+    subgraph "Control Plane"
+        WebUI["Web UI<br/>:8090"]
+        API["API Server<br/>:8080 HTTP<br/>:9090 gRPC"]
+        Worker["Build Worker"]
+        Scheduler["Scheduler"]
+    end
+    
+    subgraph "Data Layer"
+        PG[(PostgreSQL)]
+        Attic["Attic<br/>Binary Cache"]
+    end
+    
+    subgraph "Compute Nodes"
+        Node1["Node Agent 1<br/>(Podman)"]
+        Node2["Node Agent 2<br/>(Podman)"]
+        Node3["Node Agent N<br/>(Podman)"]
+    end
+    
+    WebUI --> API
+    API --> PG
+    API --> Scheduler
+    Worker --> PG
+    Worker --> Attic
+    Scheduler --> PG
+    
+    API <-->|"gRPC<br/>Bidirectional"| Node1
+    API <-->|"gRPC<br/>Bidirectional"| Node2
+    API <-->|"gRPC<br/>Bidirectional"| Node3
+    
+    Node1 --> Attic
+    Node2 --> Attic
+    Node3 --> Attic
+    
+    style API fill:#4f46e5
+    style Worker fill:#7c3aed
+    style Scheduler fill:#db2777
+    style Attic fill:#059669
+    style Node1 fill:#ea580c
+    style Node2 fill:#ea580c
+    style Node3 fill:#ea580c
+`} caption="Narvana System Architecture" />
+
+## Core Components
+
+### Control Plane
+
+The control plane is the central management server responsible for orchestrating all platform operations.
+
+#### API Server
+
+The API server provides both HTTP REST and gRPC interfaces:
+
+**HTTP API (Port 8080)**:
+- User authentication and authorization
+- Application and service management
+- Deployment triggering and monitoring
+- Organization and user management
+- Settings and configuration
+
+**gRPC Server (Port 9090)**:
+- Bidirectional streaming with node agents
+- Real-time deployment commands
+- Node registration and heartbeats
+- Log streaming from nodes
+- Health status reporting
+
+#### Build Worker
+
+The build worker is responsible for transforming source code into deployable artifacts:
+
+**Responsibilities**:
+- Dequeue build jobs from the job queue
+- Detect build strategy (auto-detection or explicit)
+- Generate Nix flakes for auto-strategies
+- Execute Nix builds or Docker builds
+- Push artifacts to Attic binary cache
+- Update deployment status in database
+
+**Build Strategies**:
+- `flake`: Use existing flake.nix
+- `auto-go`, `auto-rust`, `auto-node`, `auto-python`: Auto-generate flakes
+- `auto-database`: Generate database service flakes
+- `dockerfile`: Build from Dockerfile
+- `nixpacks`: Use Nixpacks for detection
+
+#### Scheduler
+
+The scheduler assigns deployments to optimal nodes:
+
+**Placement Algorithm**:
+1. Filter healthy nodes with sufficient capacity
+2. Score nodes based on:
+   - Available resources (CPU, memory)
+   - Cache locality (has artifact cached)
+   - Current load distribution
+3. Select highest-scoring node
+4. Send deployment command via gRPC
+
+**Cache Locality Optimization**:
+The scheduler prefers nodes that already have the deployment artifact cached, reducing deployment time and network usage.
+
+### Node Agent
+
+Node agents run on compute nodes and manage container deployments.
+
+#### Core Responsibilities
+
+**Deployment Management**:
+- Receive deployment commands from control plane
+- Pull artifacts from Attic or OCI registries
+- Create and start containers with Podman
+- Monitor container health
+- Report status back to control plane
+
+**Resource Management**:
+- Track available CPU and memory
+- Enforce resource limits on containers
+- Report capacity in heartbeats
+
+**Health Monitoring**:
+- Perform HTTP health checks on containers
+- Detect and report container failures
+- Restart failed containers (with limits)
+
+**Log Streaming**:
+- Capture container stdout/stderr
+- Stream logs to control plane
+- Buffer logs during network interruptions
+
+### Data Layer
+
+#### PostgreSQL Database
+
+The primary data store for all platform state:
+
+**Schema Organization**:
+- `organizations`: Multi-tenancy support
+- `users`: User accounts and authentication
+- `apps`: Application definitions
+- `services`: Service configurations within apps
+- `deployments`: Deployment records and status
+- `build_jobs`: Build queue and history
+- `nodes`: Node registration and health
+- `secrets`: Encrypted application secrets
+- `domains`: Custom domain mappings
+
+#### Attic Binary Cache
+
+Attic provides Nix binary caching for fast artifact distribution:
+
+**Features**:
+- Content-addressed storage
+- Signature verification
+- Compression and deduplication
+- HTTP API for push/pull
+- Multi-tenant support
+
+**Integration**:
+- Build workers push artifacts after successful builds
+- Node agents pull artifacts before deployment
+- Reduces build times through caching
+- Enables cache locality optimization
+
+## Component Interactions
+
+### Deployment Flow
+
+<Diagram code={`
+sequenceDiagram
+    participant User
+    participant API
+    participant Queue
+    participant Worker
+    participant Scheduler
+    participant Node
+    participant Attic
+    
+    User->>API: POST /deploy
+    API->>Queue: Enqueue build job
+    API-->>User: 202 Accepted
+    
+    Worker->>Queue: Dequeue job
+    Worker->>Worker: Detect strategy
+    Worker->>Worker: Generate flake
+    Worker->>Worker: Build artifact
+    Worker->>Attic: Push to cache
+    Worker->>API: Update status: built
+    
+    Scheduler->>API: Poll built deployments
+    Scheduler->>Scheduler: Select optimal node
+    Scheduler->>Node: Deploy command (gRPC)
+    
+    Node->>Attic: Pull artifact
+    Node->>Node: Start container
+    Node->>API: Status: running
+    
+    API-->>User: Deployment running
+`} caption="End-to-End Deployment Flow" />
+
+### Build Strategy Selection
+
+<Diagram code={`
+flowchart TD
+    Start([Source Code]) --> HasFlake{Has flake.nix?}
+    
+    HasFlake -->|Yes| UseFlake[Use Flake Strategy]
+    HasFlake -->|No| HasDockerfile{Has Dockerfile?}
+    
+    HasDockerfile -->|Yes| UseDockerfile[Use Dockerfile Strategy]
+    HasDockerfile -->|No| DetectLang[Detect Language]
+    
+    DetectLang --> Go{Go?}
+    DetectLang --> Rust{Rust?}
+    DetectLang --> Node{Node.js?}
+    DetectLang --> Python{Python?}
+    
+    Go -->|Yes| AutoGo[auto-go]
+    Rust -->|Yes| AutoRust[auto-rust]
+    Node -->|Yes| AutoNode[auto-node]
+    Python -->|Yes| AutoPython[auto-python]
+    
+    Go -->|No| Rust
+    Rust -->|No| Node
+    Node -->|No| Python
+    Python -->|No| Nixpacks[Use Nixpacks]
+    
+    UseFlake --> Build([Build Artifact])
+    UseDockerfile --> Build
+    AutoGo --> Build
+    AutoRust --> Build
+    AutoNode --> Build
+    AutoPython --> Build
+    Nixpacks --> Build
+    
+    style UseFlake fill:#4f46e5
+    style AutoGo fill:#7c3aed
+    style AutoRust fill:#7c3aed
+    style AutoNode fill:#7c3aed
+    style AutoPython fill:#7c3aed
+    style Build fill:#059669
+`} caption="Build Strategy Selection Logic" />
+
+### Node Communication Protocol
+
+Node agents maintain persistent gRPC connections with the control plane:
+
+**Bidirectional Streaming**:
+- **Control Plane → Node**: Deployment commands, stop requests, configuration updates
+- **Node → Control Plane**: Status updates, health reports, log streams
+
+**Connection Management**:
+- Automatic reconnection on network failures
+- Exponential backoff for retries
+- Heartbeat mechanism to detect stale connections
+
+**Message Types**:
+```protobuf
+// Control Plane → Node
+message DeployCommand {
+  string deployment_id = 1;
+  string artifact = 2;
+  BuildType build_type = 3;
+  DeploymentConfig config = 4;
+}
+
+message StopCommand {
+  string deployment_id = 1;
+}
+
+// Node → Control Plane
+message StatusUpdate {
+  string deployment_id = 1;
+  DeploymentStatus status = 2;
+  string message = 3;
+}
+
+message HeartbeatRequest {
+  string node_id = 1;
+  ResourceInfo resources = 2;
+  repeated DeploymentInfo deployments = 3;
+}
+```
+
+## Deployment State Machine
+
+<Diagram code={`
+stateDiagram-v2
+    [*] --> pending: Create deployment
+    pending --> building: Worker picks up
+    building --> built: Build succeeds
+    building --> failed: Build fails
+    built --> scheduled: Node assigned
+    scheduled --> starting: Agent starts container
+    starting --> running: Container healthy
+    starting --> failed: Start fails
+    running --> stopping: Stop requested
+    stopping --> stopped: Container stopped
+    running --> failed: Container crashes
+    stopped --> [*]
+    failed --> [*]
+    
+    note right of building
+        Build worker generates
+        artifact and pushes to cache
+    end note
+    
+    note right of scheduled
+        Scheduler selects
+        optimal node
+    end note
+    
+    note right of running
+        Health checks monitor
+        container status
+    end note
+`} caption="Deployment Lifecycle State Machine" />
+
+### State Transitions
+
+**pending → building**:
+- Build worker dequeues job
+- Begins artifact generation
+
+**building → built**:
+- Build completes successfully
+- Artifact pushed to Attic
+- Deployment marked as ready for scheduling
+
+**building → failed**:
+- Build error occurs
+- Error message recorded
+- User notified
+
+**built → scheduled**:
+- Scheduler selects node
+- Deployment assigned to node
+- Command sent via gRPC
+
+**scheduled → starting**:
+- Node agent receives command
+- Begins artifact fetch
+- Creates container
+
+**starting → running**:
+- Container started successfully
+- Health check passes
+- Service becomes available
+
+**starting → failed**:
+- Container fails to start
+- Error captured and reported
+
+**running → stopping**:
+- User requests stop
+- Graceful shutdown initiated
+
+**running → failed**:
+- Container crashes
+- Health check fails repeatedly
+- Node agent reports failure
+
+## Data Model
+
+<Diagram code={`
+erDiagram
+    Organization ||--o{ App : contains
+    Organization ||--o{ User : has_members
+    User ||--o{ App : owns
+    App ||--o{ Service : contains
+    App ||--o{ Secret : has
+    App ||--o{ Domain : has
+    Service ||--o{ Deployment : has
+    Deployment ||--o| BuildJob : triggers
+    Deployment ||--o| Node : runs_on
+    Node ||--o{ Deployment : hosts
+    
+    Organization {
+        uuid id PK
+        string name
+        string slug UK
+        string description
+        timestamp created_at
+    }
+    
+    User {
+        uuid id PK
+        string email UK
+        string password_hash
+        string role
+        uuid org_id FK
+    }
+    
+    App {
+        uuid id PK
+        uuid org_id FK
+        string owner_id FK
+        string name
+        int version
+        jsonb services
+        timestamp created_at
+    }
+    
+    Service {
+        uuid id PK
+        uuid app_id FK
+        string name
+        string source_type
+        string git_repo
+        string build_strategy
+        jsonb config
+    }
+    
+    Deployment {
+        uuid id PK
+        uuid app_id FK
+        string service_name
+        int version
+        string status
+        uuid node_id FK
+        string artifact
+        timestamp created_at
+    }
+    
+    BuildJob {
+        uuid id PK
+        uuid deployment_id FK
+        string status
+        string strategy
+        text logs
+        timestamp started_at
+        timestamp completed_at
+    }
+    
+    Node {
+        uuid id PK
+        string hostname
+        string address
+        int grpc_port
+        boolean healthy
+        jsonb resources
+        timestamp last_heartbeat
+    }
+    
+    Secret {
+        uuid id PK
+        uuid app_id FK
+        string key
+        text encrypted_value
+        timestamp created_at
+    }
+    
+    Domain {
+        uuid id PK
+        uuid app_id FK
+        string domain
+        string service_name
+        boolean verified
+    }
+`} caption="Database Schema Relationships" />
+
+## Technology Stack
+
+### Backend
+
+**Go (1.24+)**:
+- High performance and concurrency
+- Strong typing and tooling
+- Excellent gRPC support
+- Fast compilation
+
+**PostgreSQL (15+)**:
+- ACID compliance
+- JSONB for flexible schemas
+- Full-text search
+- Robust replication
+
+**gRPC**:
+- Efficient binary protocol
+- Bidirectional streaming
+- Strong typing with protobuf
+- HTTP/2 multiplexing
+
+### Build System
+
+**Nix**:
+- Reproducible builds
+- Declarative configuration
+- Binary caching
+- Dependency isolation
+
+**Attic**:
+- Nix binary cache server
+- Content-addressed storage
+- Signature verification
+- Multi-tenant support
+
+### Container Runtime
+
+**Podman**:
+- Daemonless architecture
+- Rootless containers
+- OCI-compliant
+- systemd integration
+
+## Scalability Considerations
+
+### Horizontal Scaling
+
+**Node Agents**:
+- Add more compute nodes as needed
+- Each node operates independently
+- No coordination required between nodes
+
+**Build Workers**:
+- Run multiple worker processes
+- Job queue prevents conflicts
+- Scale based on build load
+
+**API Servers**:
+- Stateless design enables load balancing
+- Session state in JWT tokens
+- Database connection pooling
+
+### Performance Optimizations
+
+**Cache Locality**:
+- Scheduler prefers nodes with cached artifacts
+- Reduces network transfer time
+- Improves deployment speed
+
+**Binary Caching**:
+- Attic caches all build artifacts
+- Deduplication reduces storage
+- Compression reduces bandwidth
+
+**Connection Pooling**:
+- Database connection reuse
+- gRPC connection multiplexing
+- HTTP/2 for API requests
+
+## Security Architecture
+
+### Authentication
+
+**JWT Tokens**:
+- Stateless authentication
+- Configurable expiry
+- Signed with secret key
+
+**API Keys**:
+- Long-lived credentials for automation
+- Scoped to organizations
+- Revocable
+
+### Authorization
+
+**Role-Based Access Control (RBAC)**:
+- Owner: Full control
+- Admin: Manage resources
+- Member: Read-only access
+
+**Resource Isolation**:
+- Organization-level separation
+- Users can only access their org's resources
+
+### Secrets Management
+
+**SOPS Encryption**:
+- Age-based encryption
+- Secrets encrypted at rest
+- Decrypted only at deployment time
+
+**Key Management**:
+- Public key for encryption
+- Private key on nodes for decryption
+- Key rotation support
+
+## Next Steps
+
+Now that you understand the architecture, explore these topics:
+
+- [Development Setup](/docs/developer-guide/development-setup) - Set up your development environment
+- [Project Structure](/docs/developer-guide/project-structure) - Navigate the codebase
+- [Build System](/docs/developer-guide/build-system) - Understand the build process
+- [gRPC Protocol](/docs/developer-guide/grpc-protocol) - Deep dive into node communication
+- [Scheduler Design](/docs/developer-guide/scheduler-design) - Learn about deployment scheduling

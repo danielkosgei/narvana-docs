@@ -1,0 +1,1228 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]:
+      - link "Brand" [ref=e4] [cursor=pointer]:
+        - /url: /
+        - text: Narvana
+      - generic [ref=e5]:
+        - generic [ref=e7]:
+          - link "Nav menu item" [ref=e8] [cursor=pointer]:
+            - /url: /
+            - text: Home
+          - link "Nav menu item" [ref=e9] [cursor=pointer]:
+            - /url: /docs
+            - text: Docs
+          - link "Nav menu item" [ref=e10] [cursor=pointer]:
+            - /url: /api
+            - text: API
+          - link "Nav menu item" [ref=e11] [cursor=pointer]:
+            - /url: /blog
+            - text: Blog
+          - link "Nav menu item" [ref=e12] [cursor=pointer]:
+            - /url: /about
+            - text: About
+          - link "Search Ctrl+K" [ref=e14] [cursor=pointer]:
+            - /url: /search
+            - generic [ref=e15]: Search
+            - img [ref=e16]
+            - generic [ref=e20]: Ctrl+K
+        - button "Dark Theme" [ref=e22] [cursor=pointer]:
+          - generic [ref=e23]: Dark Theme
+          - img [ref=e24]
+    - main [ref=e28]:
+      - link "Back" [ref=e29] [cursor=pointer]:
+        - /url: /docs
+        - img [ref=e30]
+        - paragraph [ref=e32]: Back
+      - main [ref=e33]:
+        - complementary "Sidebar navigation" [ref=e34]:
+          - generic [ref=e35]:
+            - heading "TABLE OF CONTENTS" [level=2] [ref=e36]
+            - list [ref=e37]:
+              - listitem [ref=e38]:
+                - 'link "Scroll to section: System Architecture" [ref=e41] [cursor=pointer]':
+                  - /url: "#system-architecture"
+                  - text: System Architecture
+                - list [ref=e42]:
+                  - listitem [ref=e43]:
+                    - 'link "Scroll to section: High-Level Overview" [ref=e46] [cursor=pointer]':
+                      - /url: "#high-level-overview"
+                      - text: High-Level Overview
+              - listitem [ref=e47]:
+                - 'link "Scroll to section: Core Components" [ref=e49] [cursor=pointer]':
+                  - /url: "#core-components"
+                  - text: Core Components
+                - list [ref=e50]:
+                  - listitem [ref=e51]:
+                    - 'link "Scroll to section: Control Plane" [ref=e53] [cursor=pointer]':
+                      - /url: "#control-plane"
+                      - text: Control Plane
+                    - list [ref=e54]:
+                      - listitem [ref=e55]:
+                        - 'link "Scroll to section: API Server" [ref=e57] [cursor=pointer]':
+                          - /url: "#api-server"
+                          - text: API Server
+                      - listitem [ref=e58]:
+                        - 'link "Scroll to section: Build Worker" [ref=e60] [cursor=pointer]':
+                          - /url: "#build-worker"
+                          - text: Build Worker
+                      - listitem [ref=e61]:
+                        - 'link "Scroll to section: Scheduler" [ref=e63] [cursor=pointer]':
+                          - /url: "#scheduler"
+                          - text: Scheduler
+                  - listitem [ref=e64]:
+                    - 'link "Scroll to section: Node Agent" [ref=e66] [cursor=pointer]':
+                      - /url: "#node-agent"
+                      - text: Node Agent
+                    - list [ref=e67]:
+                      - listitem [ref=e68]:
+                        - 'link "Scroll to section: Core Responsibilities" [ref=e70] [cursor=pointer]':
+                          - /url: "#core-responsibilities"
+                          - text: Core Responsibilities
+                  - listitem [ref=e71]:
+                    - 'link "Scroll to section: Data Layer" [ref=e73] [cursor=pointer]':
+                      - /url: "#data-layer"
+                      - text: Data Layer
+                    - list [ref=e74]:
+                      - listitem [ref=e75]:
+                        - 'link "Scroll to section: PostgreSQL Database" [ref=e77] [cursor=pointer]':
+                          - /url: "#postgresql-database"
+                          - text: PostgreSQL Database
+                      - listitem [ref=e78]:
+                        - 'link "Scroll to section: Attic Binary Cache" [ref=e80] [cursor=pointer]':
+                          - /url: "#attic-binary-cache"
+                          - text: Attic Binary Cache
+              - listitem [ref=e81]:
+                - 'link "Scroll to section: Component Interactions" [ref=e83] [cursor=pointer]':
+                  - /url: "#component-interactions"
+                  - text: Component Interactions
+                - list [ref=e84]:
+                  - listitem [ref=e85]:
+                    - 'link "Scroll to section: Deployment Flow" [ref=e87] [cursor=pointer]':
+                      - /url: "#deployment-flow"
+                      - text: Deployment Flow
+                  - listitem [ref=e88]:
+                    - 'link "Scroll to section: Build Strategy Selection" [ref=e90] [cursor=pointer]':
+                      - /url: "#build-strategy-selection"
+                      - text: Build Strategy Selection
+                  - listitem [ref=e91]:
+                    - 'link "Scroll to section: Node Communication Protocol" [ref=e93] [cursor=pointer]':
+                      - /url: "#node-communication-protocol"
+                      - text: Node Communication Protocol
+              - listitem [ref=e94]:
+                - 'link "Scroll to section: Deployment State Machine" [ref=e96] [cursor=pointer]':
+                  - /url: "#deployment-state-machine"
+                  - text: Deployment State Machine
+                - list [ref=e97]:
+                  - listitem [ref=e98]:
+                    - 'link "Scroll to section: State Transitions" [ref=e100] [cursor=pointer]':
+                      - /url: "#state-transitions"
+                      - text: State Transitions
+              - listitem [ref=e101]:
+                - 'link "Scroll to section: Data Model" [ref=e103] [cursor=pointer]':
+                  - /url: "#data-model"
+                  - text: Data Model
+              - listitem [ref=e104]:
+                - 'link "Scroll to section: Technology Stack" [ref=e106] [cursor=pointer]':
+                  - /url: "#technology-stack"
+                  - text: Technology Stack
+                - list [ref=e107]:
+                  - listitem [ref=e108]:
+                    - 'link "Scroll to section: Backend" [ref=e110] [cursor=pointer]':
+                      - /url: "#backend"
+                      - text: Backend
+                  - listitem [ref=e111]:
+                    - 'link "Scroll to section: Build System" [ref=e113] [cursor=pointer]':
+                      - /url: "#build-system"
+                      - text: Build System
+                  - listitem [ref=e114]:
+                    - 'link "Scroll to section: Container Runtime" [ref=e116] [cursor=pointer]':
+                      - /url: "#container-runtime"
+                      - text: Container Runtime
+              - listitem [ref=e117]:
+                - 'link "Scroll to section: Scalability Considerations" [ref=e119] [cursor=pointer]':
+                  - /url: "#scalability-considerations"
+                  - text: Scalability Considerations
+                - list [ref=e120]:
+                  - listitem [ref=e121]:
+                    - 'link "Scroll to section: Horizontal Scaling" [ref=e123] [cursor=pointer]':
+                      - /url: "#horizontal-scaling"
+                      - text: Horizontal Scaling
+                  - listitem [ref=e124]:
+                    - 'link "Scroll to section: Performance Optimizations" [ref=e126] [cursor=pointer]':
+                      - /url: "#performance-optimizations"
+                      - text: Performance Optimizations
+              - listitem [ref=e127]:
+                - 'link "Scroll to section: Security Architecture" [ref=e129] [cursor=pointer]':
+                  - /url: "#security-architecture"
+                  - text: Security Architecture
+                - list [ref=e130]:
+                  - listitem [ref=e131]:
+                    - 'link "Scroll to section: Authentication" [ref=e133] [cursor=pointer]':
+                      - /url: "#authentication"
+                      - text: Authentication
+                  - listitem [ref=e134]:
+                    - 'link "Scroll to section: Authorization" [ref=e136] [cursor=pointer]':
+                      - /url: "#authorization"
+                      - text: Authorization
+                  - listitem [ref=e137]:
+                    - 'link "Scroll to section: Secrets Management" [ref=e139] [cursor=pointer]':
+                      - /url: "#secrets-management"
+                      - text: Secrets Management
+              - listitem [ref=e140]:
+                - 'link "Scroll to section: Next Steps" [ref=e142] [cursor=pointer]':
+                  - /url: "#next-steps"
+                  - text: Next Steps
+          - generic [ref=e143]:
+            - heading "DOCS" [level=2] [ref=e144]
+            - list [ref=e145]:
+              - listitem [ref=e146]:
+                - button "Setup" [expanded] [ref=e147] [cursor=pointer]:
+                  - img [ref=e148]
+                  - generic [ref=e150]: Setup
+                - list [ref=e151]:
+                  - listitem [ref=e152]:
+                    - link "Getting Started" [ref=e153] [cursor=pointer]:
+                      - /url: /docs/setup/getting-started
+                  - listitem [ref=e154]:
+                    - link "Authoring Content" [ref=e155] [cursor=pointer]:
+                      - /url: /docs/setup/content
+                  - listitem [ref=e156]:
+                    - link "Deployment" [ref=e157] [cursor=pointer]:
+                      - /url: /docs/setup/deployment
+                  - listitem [ref=e158]:
+                    - link "Configuration" [ref=e159] [cursor=pointer]:
+                      - /url: /docs/setup/configuration
+              - listitem [ref=e160]:
+                - button "Integrations" [expanded] [ref=e161] [cursor=pointer]:
+                  - img [ref=e162]
+                  - generic [ref=e164]: Integrations
+                - list [ref=e165]:
+                  - listitem [ref=e166]:
+                    - link "User Components" [ref=e167] [cursor=pointer]:
+                      - /url: /docs/integrations/components
+                  - listitem [ref=e168]:
+                    - link "Advanced Components" [ref=e169] [cursor=pointer]:
+                      - /url: /docs/integrations/advanced
+                  - listitem [ref=e170]:
+                    - link "Comment System" [ref=e171] [cursor=pointer]:
+                      - /url: /docs/integrations/comment
+                  - listitem [ref=e172]:
+                    - link "Friend Links" [ref=e173] [cursor=pointer]:
+                      - /url: /docs/integrations/links
+                  - listitem [ref=e174]:
+                    - link "Content Presentation" [ref=e175] [cursor=pointer]:
+                      - /url: /docs/integrations/content-present
+                  - listitem [ref=e176]:
+                    - link "UnoCSS & Styles" [ref=e177] [cursor=pointer]:
+                      - /url: /docs/integrations/unocss
+                  - listitem [ref=e178]:
+                    - link "Other Integrations" [ref=e179] [cursor=pointer]:
+                      - /url: /docs/integrations/others
+              - listitem [ref=e180]:
+                - button "Advanced" [expanded] [ref=e181] [cursor=pointer]:
+                  - img [ref=e182]
+                  - generic [ref=e184]: Advanced
+                - list [ref=e185]:
+                  - listitem [ref=e186]:
+                    - link "Update Theme" [ref=e187] [cursor=pointer]:
+                      - /url: /docs/advanced/update
+                  - listitem [ref=e188]:
+                    - link "Customize Theme" [ref=e189] [cursor=pointer]:
+                      - /url: /docs/advanced/customize
+                  - listitem [ref=e190]:
+                    - link "Optimize Your Site" [ref=e191] [cursor=pointer]:
+                      - /url: /docs/advanced/optimize
+                  - listitem [ref=e192]:
+                    - link "FAQs" [ref=e193] [cursor=pointer]:
+                      - /url: /docs/advanced/faq
+                  - listitem [ref=e194]:
+                    - link "About Narvana" [ref=e195] [cursor=pointer]:
+                      - /url: /docs/advanced/about
+        - article [ref=e196]:
+          - generic [ref=e197]:
+            - navigation "Breadcrumb" [ref=e198]:
+              - list [ref=e199]:
+                - listitem [ref=e200]:
+                  - link "Home" [ref=e201] [cursor=pointer]:
+                    - /url: /
+                - listitem [ref=e202]:
+                  - img [ref=e203]
+                  - link "Docs" [ref=e205] [cursor=pointer]:
+                    - /url: /docs
+                - listitem [ref=e206]:
+                  - img [ref=e207]
+                  - link "developer-guide" [ref=e209] [cursor=pointer]:
+                    - /url: /docs#developer-guide
+                - listitem [ref=e210]:
+                  - img [ref=e211]
+                  - generic [ref=e213]: Architecture Overview
+            - heading "Architecture Overview" [level=1] [ref=e214]
+            - blockquote [ref=e216]: Understand the system architecture, component interactions, and deployment flows in Narvana
+          - generic [ref=e217]:
+            - heading "System Architecture#" [level=2] [ref=e218]:
+              - text: System Architecture
+              - link "#" [ref=e219] [cursor=pointer]:
+                - /url: "#system-architecture"
+            - paragraph [ref=e220]: Narvana is built as a distributed system with a centralized control plane and multiple node agents. The architecture is designed for scalability, reliability, and efficient resource utilization.
+            - heading "High-Level Overview#" [level=3] [ref=e221]:
+              - text: High-Level Overview
+              - link "#" [ref=e222] [cursor=pointer]:
+                - /url: "#high-level-overview"
+            - generic [ref=e223]:
+              - document [ref=e225]:
+                - generic [ref=e227]:
+                  - generic [ref=e228]:
+                    - paragraph [ref=e235]: Compute Nodes
+                    - paragraph [ref=e242]: Data Layer
+                    - paragraph [ref=e249]: Control Plane
+                  - generic [ref=e262]:
+                    - paragraph [ref=e268]:
+                      - text: gRPC
+                      - text: Bidirectional
+                    - paragraph [ref=e274]:
+                      - text: gRPC
+                      - text: Bidirectional
+                    - paragraph [ref=e280]:
+                      - text: gRPC
+                      - text: Bidirectional
+                  - generic [ref=e281]:
+                    - paragraph [ref=e288]:
+                      - text: Web UI
+                      - text: :8090
+                    - paragraph [ref=e295]:
+                      - text: API Server
+                      - text: :8080 HTTP
+                      - text: :9090 gRPC
+                    - paragraph [ref=e302]: Build Worker
+                    - paragraph [ref=e309]: Scheduler
+                    - paragraph [ref=e316]: PostgreSQL
+                    - paragraph [ref=e323]:
+                      - text: Attic
+                      - text: Binary Cache
+                    - paragraph [ref=e330]:
+                      - text: Node Agent 1
+                      - text: (Podman)
+                    - paragraph [ref=e337]:
+                      - text: Node Agent 2
+                      - text: (Podman)
+                    - paragraph [ref=e344]:
+                      - text: Node Agent N
+                      - text: (Podman)
+              - paragraph [ref=e345]: Narvana System Architecture
+            - heading "Core Components#" [level=2] [ref=e346]:
+              - text: Core Components
+              - link "#" [ref=e347] [cursor=pointer]:
+                - /url: "#core-components"
+            - heading "Control Plane#" [level=3] [ref=e348]:
+              - text: Control Plane
+              - link "#" [ref=e349] [cursor=pointer]:
+                - /url: "#control-plane"
+            - paragraph [ref=e350]: The control plane is the central management server responsible for orchestrating all platform operations.
+            - heading "API Server#" [level=4] [ref=e351]:
+              - text: API Server
+              - link "#" [ref=e352] [cursor=pointer]:
+                - /url: "#api-server"
+            - paragraph [ref=e353]: "The API server provides both HTTP REST and gRPC interfaces:"
+            - paragraph [ref=e354]:
+              - strong [ref=e355]: HTTP API (Port 8080)
+              - text: ":"
+            - list [ref=e356]:
+              - listitem [ref=e357]: User authentication and authorization
+              - listitem [ref=e358]: Application and service management
+              - listitem [ref=e359]: Deployment triggering and monitoring
+              - listitem [ref=e360]: Organization and user management
+              - listitem [ref=e361]: Settings and configuration
+            - paragraph [ref=e362]:
+              - strong [ref=e363]: gRPC Server (Port 9090)
+              - text: ":"
+            - list [ref=e364]:
+              - listitem [ref=e365]: Bidirectional streaming with node agents
+              - listitem [ref=e366]: Real-time deployment commands
+              - listitem [ref=e367]: Node registration and heartbeats
+              - listitem [ref=e368]: Log streaming from nodes
+              - listitem [ref=e369]: Health status reporting
+            - heading "Build Worker#" [level=4] [ref=e370]:
+              - text: Build Worker
+              - link "#" [ref=e371] [cursor=pointer]:
+                - /url: "#build-worker"
+            - paragraph [ref=e372]: "The build worker is responsible for transforming source code into deployable artifacts:"
+            - paragraph [ref=e373]:
+              - strong [ref=e374]: Responsibilities
+              - text: ":"
+            - list [ref=e375]:
+              - listitem [ref=e376]: Dequeue build jobs from the job queue
+              - listitem [ref=e377]: Detect build strategy (auto-detection or explicit)
+              - listitem [ref=e378]: Generate Nix flakes for auto-strategies
+              - listitem [ref=e379]: Execute Nix builds or Docker builds
+              - listitem [ref=e380]: Push artifacts to Attic binary cache
+              - listitem [ref=e381]: Update deployment status in database
+            - paragraph [ref=e382]:
+              - strong [ref=e383]: Build Strategies
+              - text: ":"
+            - list [ref=e384]:
+              - listitem [ref=e385]:
+                - code [ref=e386]: flake
+                - text: ": Use existing flake.nix"
+              - listitem [ref=e387]:
+                - code [ref=e388]: auto-go
+                - text: ","
+                - code [ref=e389]: auto-rust
+                - text: ","
+                - code [ref=e390]: auto-node
+                - text: ","
+                - code [ref=e391]: auto-python
+                - text: ": Auto-generate flakes"
+              - listitem [ref=e392]:
+                - code [ref=e393]: auto-database
+                - text: ": Generate database service flakes"
+              - listitem [ref=e394]:
+                - code [ref=e395]: dockerfile
+                - text: ": Build from Dockerfile"
+              - listitem [ref=e396]:
+                - code [ref=e397]: nixpacks
+                - text: ": Use Nixpacks for detection"
+            - heading "Scheduler#" [level=4] [ref=e398]:
+              - text: Scheduler
+              - link "#" [ref=e399] [cursor=pointer]:
+                - /url: "#scheduler"
+            - paragraph [ref=e400]: "The scheduler assigns deployments to optimal nodes:"
+            - paragraph [ref=e401]:
+              - strong [ref=e402]: Placement Algorithm
+              - text: ":"
+            - list [ref=e403]:
+              - listitem [ref=e404]: Filter healthy nodes with sufficient capacity
+              - listitem [ref=e405]:
+                - text: "Score nodes based on:"
+                - list [ref=e406]:
+                  - listitem [ref=e407]: Available resources (CPU, memory)
+                  - listitem [ref=e408]: Cache locality (has artifact cached)
+                  - listitem [ref=e409]: Current load distribution
+              - listitem [ref=e410]: Select highest-scoring node
+              - listitem [ref=e411]: Send deployment command via gRPC
+            - paragraph [ref=e412]:
+              - strong [ref=e413]: Cache Locality Optimization
+              - text: ": The scheduler prefers nodes that already have the deployment artifact cached, reducing deployment time and network usage."
+            - heading "Node Agent#" [level=3] [ref=e414]:
+              - text: Node Agent
+              - link "#" [ref=e415] [cursor=pointer]:
+                - /url: "#node-agent"
+            - paragraph [ref=e416]: Node agents run on compute nodes and manage container deployments.
+            - heading "Core Responsibilities#" [level=4] [ref=e417]:
+              - text: Core Responsibilities
+              - link "#" [ref=e418] [cursor=pointer]:
+                - /url: "#core-responsibilities"
+            - paragraph [ref=e419]:
+              - strong [ref=e420]: Deployment Management
+              - text: ":"
+            - list [ref=e421]:
+              - listitem [ref=e422]: Receive deployment commands from control plane
+              - listitem [ref=e423]: Pull artifacts from Attic or OCI registries
+              - listitem [ref=e424]: Create and start containers with Podman
+              - listitem [ref=e425]: Monitor container health
+              - listitem [ref=e426]: Report status back to control plane
+            - paragraph [ref=e427]:
+              - strong [ref=e428]: Resource Management
+              - text: ":"
+            - list [ref=e429]:
+              - listitem [ref=e430]: Track available CPU and memory
+              - listitem [ref=e431]: Enforce resource limits on containers
+              - listitem [ref=e432]: Report capacity in heartbeats
+            - paragraph [ref=e433]:
+              - strong [ref=e434]: Health Monitoring
+              - text: ":"
+            - list [ref=e435]:
+              - listitem [ref=e436]: Perform HTTP health checks on containers
+              - listitem [ref=e437]: Detect and report container failures
+              - listitem [ref=e438]: Restart failed containers (with limits)
+            - paragraph [ref=e439]:
+              - strong [ref=e440]: Log Streaming
+              - text: ":"
+            - list [ref=e441]:
+              - listitem [ref=e442]: Capture container stdout/stderr
+              - listitem [ref=e443]: Stream logs to control plane
+              - listitem [ref=e444]: Buffer logs during network interruptions
+            - heading "Data Layer#" [level=3] [ref=e445]:
+              - text: Data Layer
+              - link "#" [ref=e446] [cursor=pointer]:
+                - /url: "#data-layer"
+            - heading "PostgreSQL Database#" [level=4] [ref=e447]:
+              - text: PostgreSQL Database
+              - link "#" [ref=e448] [cursor=pointer]:
+                - /url: "#postgresql-database"
+            - paragraph [ref=e449]: "The primary data store for all platform state:"
+            - paragraph [ref=e450]:
+              - strong [ref=e451]: Schema Organization
+              - text: ":"
+            - list [ref=e452]:
+              - listitem [ref=e453]:
+                - code [ref=e454]: organizations
+                - text: ": Multi-tenancy support"
+              - listitem [ref=e455]:
+                - code [ref=e456]: users
+                - text: ": User accounts and authentication"
+              - listitem [ref=e457]:
+                - code [ref=e458]: apps
+                - text: ": Application definitions"
+              - listitem [ref=e459]:
+                - code [ref=e460]: services
+                - text: ": Service configurations within apps"
+              - listitem [ref=e461]:
+                - code [ref=e462]: deployments
+                - text: ": Deployment records and status"
+              - listitem [ref=e463]:
+                - code [ref=e464]: build_jobs
+                - text: ": Build queue and history"
+              - listitem [ref=e465]:
+                - code [ref=e466]: nodes
+                - text: ": Node registration and health"
+              - listitem [ref=e467]:
+                - code [ref=e468]: secrets
+                - text: ": Encrypted application secrets"
+              - listitem [ref=e469]:
+                - code [ref=e470]: domains
+                - text: ": Custom domain mappings"
+            - heading "Attic Binary Cache#" [level=4] [ref=e471]:
+              - text: Attic Binary Cache
+              - link "#" [ref=e472] [cursor=pointer]:
+                - /url: "#attic-binary-cache"
+            - paragraph [ref=e473]: "Attic provides Nix binary caching for fast artifact distribution:"
+            - paragraph [ref=e474]:
+              - strong [ref=e475]: Features
+              - text: ":"
+            - list [ref=e476]:
+              - listitem [ref=e477]: Content-addressed storage
+              - listitem [ref=e478]: Signature verification
+              - listitem [ref=e479]: Compression and deduplication
+              - listitem [ref=e480]: HTTP API for push/pull
+              - listitem [ref=e481]: Multi-tenant support
+            - paragraph [ref=e482]:
+              - strong [ref=e483]: Integration
+              - text: ":"
+            - list [ref=e484]:
+              - listitem [ref=e485]: Build workers push artifacts after successful builds
+              - listitem [ref=e486]: Node agents pull artifacts before deployment
+              - listitem [ref=e487]: Reduces build times through caching
+              - listitem [ref=e488]: Enables cache locality optimization
+            - heading "Component Interactions#" [level=2] [ref=e489]:
+              - text: Component Interactions
+              - link "#" [ref=e490] [cursor=pointer]:
+                - /url: "#component-interactions"
+            - heading "Deployment Flow#" [level=3] [ref=e491]:
+              - text: Deployment Flow
+              - link "#" [ref=e492] [cursor=pointer]:
+                - /url: "#deployment-flow"
+            - generic [ref=e493]:
+              - document [ref=e495]:
+                - generic [ref=e498]: Attic
+                - generic [ref=e501]: Node
+                - generic [ref=e504]: Scheduler
+                - generic [ref=e507]: Worker
+                - generic [ref=e510]: Queue
+                - generic [ref=e513]: API
+                - generic [ref=e516]: User
+                - generic [ref=e520]: Attic
+                - generic [ref=e524]: Node
+                - generic [ref=e528]: Scheduler
+                - generic [ref=e532]: Worker
+                - generic [ref=e536]: Queue
+                - generic [ref=e540]: API
+                - generic [ref=e544]: User
+                - generic [ref=e545]: POST /deploy
+                - generic [ref=e546]: Enqueue build job
+                - generic [ref=e547]: 202 Accepted
+                - generic [ref=e548]: Dequeue job
+                - generic [ref=e549]: Detect strategy
+                - generic [ref=e551]: Generate flake
+                - generic [ref=e553]: Build artifact
+                - generic [ref=e555]: Push to cache
+                - generic [ref=e556]: "Update status: built"
+                - generic [ref=e557]: Poll built deployments
+                - generic [ref=e558]: Select optimal node
+                - generic [ref=e560]: Deploy command (gRPC)
+                - generic [ref=e561]: Pull artifact
+                - generic [ref=e562]: Start container
+                - generic [ref=e564]: "Status: running"
+                - generic [ref=e565]: Deployment running
+              - paragraph [ref=e566]: End-to-End Deployment Flow
+            - heading "Build Strategy Selection#" [level=3] [ref=e567]:
+              - text: Build Strategy Selection
+              - link "#" [ref=e568] [cursor=pointer]:
+                - /url: "#build-strategy-selection"
+            - generic [ref=e569]:
+              - document [ref=e571]:
+                - generic [ref=e573]:
+                  - generic [ref=e599]:
+                    - paragraph [ref=e605]: "Yes"
+                    - paragraph [ref=e611]: "No"
+                    - paragraph [ref=e617]: "Yes"
+                    - paragraph [ref=e623]: "No"
+                    - paragraph [ref=e629]: "Yes"
+                    - paragraph [ref=e635]: "Yes"
+                    - paragraph [ref=e641]: "Yes"
+                    - paragraph [ref=e647]: "Yes"
+                    - paragraph [ref=e653]: "No"
+                    - paragraph [ref=e659]: "No"
+                    - paragraph [ref=e665]: "No"
+                    - paragraph [ref=e671]: "No"
+                  - generic [ref=e672]:
+                    - paragraph [ref=e681]: Source Code
+                    - paragraph [ref=e688]: Has flake.nix?
+                    - paragraph [ref=e695]: Use Flake Strategy
+                    - paragraph [ref=e702]: Has Dockerfile?
+                    - paragraph [ref=e709]: Use Dockerfile Strategy
+                    - paragraph [ref=e716]: Detect Language
+                    - paragraph [ref=e723]: Go?
+                    - paragraph [ref=e730]: Rust?
+                    - paragraph [ref=e737]: Node.js?
+                    - paragraph [ref=e744]: Python?
+                    - paragraph [ref=e751]: auto-go
+                    - paragraph [ref=e758]: auto-rust
+                    - paragraph [ref=e765]: auto-node
+                    - paragraph [ref=e772]: auto-python
+                    - paragraph [ref=e779]: Use Nixpacks
+                    - paragraph [ref=e788]: Build Artifact
+              - paragraph [ref=e789]: Build Strategy Selection Logic
+            - heading "Node Communication Protocol#" [level=3] [ref=e790]:
+              - text: Node Communication Protocol
+              - link "#" [ref=e791] [cursor=pointer]:
+                - /url: "#node-communication-protocol"
+            - paragraph [ref=e792]: "Node agents maintain persistent gRPC connections with the control plane:"
+            - paragraph [ref=e793]:
+              - strong [ref=e794]: Bidirectional Streaming
+              - text: ":"
+            - list [ref=e795]:
+              - listitem [ref=e796]:
+                - strong [ref=e797]: Control Plane → Node
+                - text: ": Deployment commands, stop requests, configuration updates"
+              - listitem [ref=e798]:
+                - strong [ref=e799]: Node → Control Plane
+                - text: ": Status updates, health reports, log streams"
+            - paragraph [ref=e800]:
+              - strong [ref=e801]: Connection Management
+              - text: ":"
+            - list [ref=e802]:
+              - listitem [ref=e803]: Automatic reconnection on network failures
+              - listitem [ref=e804]: Exponential backoff for retries
+              - listitem [ref=e805]: Heartbeat mechanism to detect stale connections
+            - paragraph [ref=e806]:
+              - strong [ref=e807]: Message Types
+              - text: ":"
+            - generic [ref=e808]:
+              - code [ref=e810]:
+                - generic [ref=e811]: // Control Plane → Node
+                - generic [ref=e812]: "message DeployCommand {"
+                - generic [ref=e813]: string deployment_id = 1;
+                - generic [ref=e814]: string artifact = 2;
+                - generic [ref=e815]: BuildType build_type = 3;
+                - generic [ref=e816]: DeploymentConfig config = 4;
+                - generic [ref=e817]: "}"
+                - generic [ref=e819]: "message StopCommand {"
+                - generic [ref=e820]: string deployment_id = 1;
+                - generic [ref=e821]: "}"
+                - generic [ref=e823]: // Node → Control Plane
+                - generic [ref=e824]: "message StatusUpdate {"
+                - generic [ref=e825]: string deployment_id = 1;
+                - generic [ref=e826]: DeploymentStatus status = 2;
+                - generic [ref=e827]: string message = 3;
+                - generic [ref=e828]: "}"
+                - generic [ref=e830]: "message HeartbeatRequest {"
+                - generic [ref=e831]: string node_id = 1;
+                - generic [ref=e832]: ResourceInfo resources = 2;
+                - generic [ref=e833]: repeated DeploymentInfo deployments = 3;
+                - generic [ref=e834]: "}"
+              - generic [ref=e835]: protobuf
+              - button "Copy code" [ref=e836] [cursor=pointer]:
+                - img [ref=e838]
+                - text: Copied!
+              - button "Toggle collapse code block" [ref=e840] [cursor=pointer]:
+                - img [ref=e841]
+                - generic [ref=e843]: Show all code
+            - heading "Deployment State Machine#" [level=2] [ref=e844]:
+              - text: Deployment State Machine
+              - link "#" [ref=e845] [cursor=pointer]:
+                - /url: "#deployment-state-machine"
+            - generic [ref=e846]:
+              - document [ref=e848]:
+                - generic [ref=e850]:
+                  - generic [ref=e875]:
+                    - paragraph [ref=e881]: Create deployment
+                    - paragraph [ref=e887]: Worker picks up
+                    - paragraph [ref=e893]: Build succeeds
+                    - paragraph [ref=e899]: Build fails
+                    - paragraph [ref=e905]: Node assigned
+                    - paragraph [ref=e911]: Agent starts container
+                    - paragraph [ref=e917]: Container healthy
+                    - paragraph [ref=e923]: Start fails
+                    - paragraph [ref=e929]: Stop requested
+                    - paragraph [ref=e935]: Container stopped
+                    - paragraph [ref=e941]: Container crashes
+                  - generic [ref=e942]:
+                    - paragraph [ref=e953]: pending
+                    - paragraph [ref=e962]: building
+                    - paragraph [ref=e971]: built
+                    - paragraph [ref=e980]: failed
+                    - paragraph [ref=e989]: scheduled
+                    - paragraph [ref=e998]: starting
+                    - paragraph [ref=e1007]: running
+                    - paragraph [ref=e1016]: stopping
+                    - paragraph [ref=e1025]: stopped
+                    - paragraph [ref=e1041]:
+                      - text: Build worker generates
+                      - text: artifact and pushes to cache
+                    - paragraph [ref=e1050]:
+                      - text: Scheduler selects
+                      - text: optimal node
+                    - paragraph [ref=e1059]:
+                      - text: Health checks monitor
+                      - text: container status
+              - paragraph [ref=e1060]: Deployment Lifecycle State Machine
+            - heading "State Transitions#" [level=3] [ref=e1061]:
+              - text: State Transitions
+              - link "#" [ref=e1062] [cursor=pointer]:
+                - /url: "#state-transitions"
+            - paragraph [ref=e1063]:
+              - strong [ref=e1064]: pending → building
+              - text: ":"
+            - list [ref=e1065]:
+              - listitem [ref=e1066]: Build worker dequeues job
+              - listitem [ref=e1067]: Begins artifact generation
+            - paragraph [ref=e1068]:
+              - strong [ref=e1069]: building → built
+              - text: ":"
+            - list [ref=e1070]:
+              - listitem [ref=e1071]: Build completes successfully
+              - listitem [ref=e1072]: Artifact pushed to Attic
+              - listitem [ref=e1073]: Deployment marked as ready for scheduling
+            - paragraph [ref=e1074]:
+              - strong [ref=e1075]: building → failed
+              - text: ":"
+            - list [ref=e1076]:
+              - listitem [ref=e1077]: Build error occurs
+              - listitem [ref=e1078]: Error message recorded
+              - listitem [ref=e1079]: User notified
+            - paragraph [ref=e1080]:
+              - strong [ref=e1081]: built → scheduled
+              - text: ":"
+            - list [ref=e1082]:
+              - listitem [ref=e1083]: Scheduler selects node
+              - listitem [ref=e1084]: Deployment assigned to node
+              - listitem [ref=e1085]: Command sent via gRPC
+            - paragraph [ref=e1086]:
+              - strong [ref=e1087]: scheduled → starting
+              - text: ":"
+            - list [ref=e1088]:
+              - listitem [ref=e1089]: Node agent receives command
+              - listitem [ref=e1090]: Begins artifact fetch
+              - listitem [ref=e1091]: Creates container
+            - paragraph [ref=e1092]:
+              - strong [ref=e1093]: starting → running
+              - text: ":"
+            - list [ref=e1094]:
+              - listitem [ref=e1095]: Container started successfully
+              - listitem [ref=e1096]: Health check passes
+              - listitem [ref=e1097]: Service becomes available
+            - paragraph [ref=e1098]:
+              - strong [ref=e1099]: starting → failed
+              - text: ":"
+            - list [ref=e1100]:
+              - listitem [ref=e1101]: Container fails to start
+              - listitem [ref=e1102]: Error captured and reported
+            - paragraph [ref=e1103]:
+              - strong [ref=e1104]: running → stopping
+              - text: ":"
+            - list [ref=e1105]:
+              - listitem [ref=e1106]: User requests stop
+              - listitem [ref=e1107]: Graceful shutdown initiated
+            - paragraph [ref=e1108]:
+              - strong [ref=e1109]: running → failed
+              - text: ":"
+            - list [ref=e1110]:
+              - listitem [ref=e1111]: Container crashes
+              - listitem [ref=e1112]: Health check fails repeatedly
+              - listitem [ref=e1113]: Node agent reports failure
+            - heading "Data Model#" [level=2] [ref=e1114]:
+              - text: Data Model
+              - link "#" [ref=e1115] [cursor=pointer]:
+                - /url: "#data-model"
+            - generic [ref=e1116]:
+              - document [ref=e1118]:
+                - generic [ref=e1120]:
+                  - generic [ref=e1129]:
+                    - paragraph [ref=e1135]: contains
+                    - paragraph [ref=e1141]: has_members
+                    - paragraph [ref=e1147]: owns
+                    - paragraph [ref=e1153]: contains
+                    - paragraph [ref=e1159]: has
+                    - paragraph [ref=e1165]: has
+                    - paragraph [ref=e1171]: has
+                    - paragraph [ref=e1177]: triggers
+                    - paragraph [ref=e1183]: runs_on
+                    - paragraph [ref=e1189]: hosts
+                  - generic [ref=e1190]:
+                    - generic [ref=e1191]:
+                      - paragraph [ref=e1214]: Organization
+                      - paragraph [ref=e1219]: uuid
+                      - paragraph [ref=e1224]: id
+                      - paragraph [ref=e1229]: PK
+                      - paragraph [ref=e1234]: string
+                      - paragraph [ref=e1239]: name
+                      - paragraph [ref=e1244]: string
+                      - paragraph [ref=e1249]: slug
+                      - paragraph [ref=e1254]: UK
+                      - paragraph [ref=e1259]: string
+                      - paragraph [ref=e1264]: description
+                      - paragraph [ref=e1269]: timestamp
+                      - paragraph [ref=e1274]: created_at
+                    - generic [ref=e1275]:
+                      - paragraph [ref=e1304]: App
+                      - paragraph [ref=e1309]: uuid
+                      - paragraph [ref=e1314]: id
+                      - paragraph [ref=e1319]: PK
+                      - paragraph [ref=e1324]: uuid
+                      - paragraph [ref=e1329]: org_id
+                      - paragraph [ref=e1334]: FK
+                      - paragraph [ref=e1339]: string
+                      - paragraph [ref=e1344]: owner_id
+                      - paragraph [ref=e1349]: FK
+                      - paragraph [ref=e1354]: string
+                      - paragraph [ref=e1359]: name
+                      - paragraph [ref=e1364]: int
+                      - paragraph [ref=e1369]: version
+                      - paragraph [ref=e1374]: jsonb
+                      - paragraph [ref=e1379]: services
+                      - paragraph [ref=e1384]: timestamp
+                      - paragraph [ref=e1389]: created_at
+                    - generic [ref=e1390]:
+                      - paragraph [ref=e1413]: User
+                      - paragraph [ref=e1418]: uuid
+                      - paragraph [ref=e1423]: id
+                      - paragraph [ref=e1428]: PK
+                      - paragraph [ref=e1433]: string
+                      - paragraph [ref=e1438]: email
+                      - paragraph [ref=e1443]: UK
+                      - paragraph [ref=e1448]: string
+                      - paragraph [ref=e1453]: password_hash
+                      - paragraph [ref=e1458]: string
+                      - paragraph [ref=e1463]: role
+                      - paragraph [ref=e1468]: uuid
+                      - paragraph [ref=e1473]: org_id
+                      - paragraph [ref=e1478]: FK
+                    - generic [ref=e1479]:
+                      - paragraph [ref=e1508]: Service
+                      - paragraph [ref=e1513]: uuid
+                      - paragraph [ref=e1518]: id
+                      - paragraph [ref=e1523]: PK
+                      - paragraph [ref=e1528]: uuid
+                      - paragraph [ref=e1533]: app_id
+                      - paragraph [ref=e1538]: FK
+                      - paragraph [ref=e1543]: string
+                      - paragraph [ref=e1548]: name
+                      - paragraph [ref=e1553]: string
+                      - paragraph [ref=e1558]: source_type
+                      - paragraph [ref=e1563]: string
+                      - paragraph [ref=e1568]: git_repo
+                      - paragraph [ref=e1573]: string
+                      - paragraph [ref=e1578]: build_strategy
+                      - paragraph [ref=e1583]: jsonb
+                      - paragraph [ref=e1588]: config
+                    - generic [ref=e1589]:
+                      - paragraph [ref=e1612]: Secret
+                      - paragraph [ref=e1617]: uuid
+                      - paragraph [ref=e1622]: id
+                      - paragraph [ref=e1627]: PK
+                      - paragraph [ref=e1632]: uuid
+                      - paragraph [ref=e1637]: app_id
+                      - paragraph [ref=e1642]: FK
+                      - paragraph [ref=e1647]: string
+                      - paragraph [ref=e1652]: key
+                      - paragraph [ref=e1657]: text
+                      - paragraph [ref=e1662]: encrypted_value
+                      - paragraph [ref=e1667]: timestamp
+                      - paragraph [ref=e1672]: created_at
+                    - generic [ref=e1673]:
+                      - paragraph [ref=e1696]: Domain
+                      - paragraph [ref=e1701]: uuid
+                      - paragraph [ref=e1706]: id
+                      - paragraph [ref=e1711]: PK
+                      - paragraph [ref=e1716]: uuid
+                      - paragraph [ref=e1721]: app_id
+                      - paragraph [ref=e1726]: FK
+                      - paragraph [ref=e1731]: string
+                      - paragraph [ref=e1736]: domain
+                      - paragraph [ref=e1741]: string
+                      - paragraph [ref=e1746]: service_name
+                      - paragraph [ref=e1751]: boolean
+                      - paragraph [ref=e1756]: verified
+                    - generic [ref=e1757]:
+                      - paragraph [ref=e1789]: Deployment
+                      - paragraph [ref=e1794]: uuid
+                      - paragraph [ref=e1799]: id
+                      - paragraph [ref=e1804]: PK
+                      - paragraph [ref=e1809]: uuid
+                      - paragraph [ref=e1814]: app_id
+                      - paragraph [ref=e1819]: FK
+                      - paragraph [ref=e1824]: string
+                      - paragraph [ref=e1829]: service_name
+                      - paragraph [ref=e1834]: int
+                      - paragraph [ref=e1839]: version
+                      - paragraph [ref=e1844]: string
+                      - paragraph [ref=e1849]: status
+                      - paragraph [ref=e1854]: uuid
+                      - paragraph [ref=e1859]: node_id
+                      - paragraph [ref=e1864]: FK
+                      - paragraph [ref=e1869]: string
+                      - paragraph [ref=e1874]: artifact
+                      - paragraph [ref=e1879]: timestamp
+                      - paragraph [ref=e1884]: created_at
+                    - generic [ref=e1885]:
+                      - paragraph [ref=e1914]: BuildJob
+                      - paragraph [ref=e1919]: uuid
+                      - paragraph [ref=e1924]: id
+                      - paragraph [ref=e1929]: PK
+                      - paragraph [ref=e1934]: uuid
+                      - paragraph [ref=e1939]: deployment_id
+                      - paragraph [ref=e1944]: FK
+                      - paragraph [ref=e1949]: string
+                      - paragraph [ref=e1954]: status
+                      - paragraph [ref=e1959]: string
+                      - paragraph [ref=e1964]: strategy
+                      - paragraph [ref=e1969]: text
+                      - paragraph [ref=e1974]: logs
+                      - paragraph [ref=e1979]: timestamp
+                      - paragraph [ref=e1984]: started_at
+                      - paragraph [ref=e1989]: timestamp
+                      - paragraph [ref=e1994]: completed_at
+                    - generic [ref=e1995]:
+                      - paragraph [ref=e2024]: Node
+                      - paragraph [ref=e2029]: uuid
+                      - paragraph [ref=e2034]: id
+                      - paragraph [ref=e2039]: PK
+                      - paragraph [ref=e2044]: string
+                      - paragraph [ref=e2049]: hostname
+                      - paragraph [ref=e2054]: string
+                      - paragraph [ref=e2059]: address
+                      - paragraph [ref=e2064]: int
+                      - paragraph [ref=e2069]: grpc_port
+                      - paragraph [ref=e2074]: boolean
+                      - paragraph [ref=e2079]: healthy
+                      - paragraph [ref=e2084]: jsonb
+                      - paragraph [ref=e2089]: resources
+                      - paragraph [ref=e2094]: timestamp
+                      - paragraph [ref=e2099]: last_heartbeat
+              - paragraph [ref=e2100]: Database Schema Relationships
+            - heading "Technology Stack#" [level=2] [ref=e2101]:
+              - text: Technology Stack
+              - link "#" [ref=e2102] [cursor=pointer]:
+                - /url: "#technology-stack"
+            - heading "Backend#" [level=3] [ref=e2103]:
+              - text: Backend
+              - link "#" [ref=e2104] [cursor=pointer]:
+                - /url: "#backend"
+            - paragraph [ref=e2105]:
+              - strong [ref=e2106]: Go (1.24+)
+              - text: ":"
+            - list [ref=e2107]:
+              - listitem [ref=e2108]: High performance and concurrency
+              - listitem [ref=e2109]: Strong typing and tooling
+              - listitem [ref=e2110]: Excellent gRPC support
+              - listitem [ref=e2111]: Fast compilation
+            - paragraph [ref=e2112]:
+              - strong [ref=e2113]: PostgreSQL (15+)
+              - text: ":"
+            - list [ref=e2114]:
+              - listitem [ref=e2115]: ACID compliance
+              - listitem [ref=e2116]: JSONB for flexible schemas
+              - listitem [ref=e2117]: Full-text search
+              - listitem [ref=e2118]: Robust replication
+            - paragraph [ref=e2119]:
+              - strong [ref=e2120]: gRPC
+              - text: ":"
+            - list [ref=e2121]:
+              - listitem [ref=e2122]: Efficient binary protocol
+              - listitem [ref=e2123]: Bidirectional streaming
+              - listitem [ref=e2124]: Strong typing with protobuf
+              - listitem [ref=e2125]: HTTP/2 multiplexing
+            - heading "Build System#" [level=3] [ref=e2126]:
+              - text: Build System
+              - link "#" [ref=e2127] [cursor=pointer]:
+                - /url: "#build-system"
+            - paragraph [ref=e2128]:
+              - strong [ref=e2129]: Nix
+              - text: ":"
+            - list [ref=e2130]:
+              - listitem [ref=e2131]: Reproducible builds
+              - listitem [ref=e2132]: Declarative configuration
+              - listitem [ref=e2133]: Binary caching
+              - listitem [ref=e2134]: Dependency isolation
+            - paragraph [ref=e2135]:
+              - strong [ref=e2136]: Attic
+              - text: ":"
+            - list [ref=e2137]:
+              - listitem [ref=e2138]: Nix binary cache server
+              - listitem [ref=e2139]: Content-addressed storage
+              - listitem [ref=e2140]: Signature verification
+              - listitem [ref=e2141]: Multi-tenant support
+            - heading "Container Runtime#" [level=3] [ref=e2142]:
+              - text: Container Runtime
+              - link "#" [ref=e2143] [cursor=pointer]:
+                - /url: "#container-runtime"
+            - paragraph [ref=e2144]:
+              - strong [ref=e2145]: Podman
+              - text: ":"
+            - list [ref=e2146]:
+              - listitem [ref=e2147]: Daemonless architecture
+              - listitem [ref=e2148]: Rootless containers
+              - listitem [ref=e2149]: OCI-compliant
+              - listitem [ref=e2150]: systemd integration
+            - heading "Scalability Considerations#" [level=2] [ref=e2151]:
+              - text: Scalability Considerations
+              - link "#" [ref=e2152] [cursor=pointer]:
+                - /url: "#scalability-considerations"
+            - heading "Horizontal Scaling#" [level=3] [ref=e2153]:
+              - text: Horizontal Scaling
+              - link "#" [ref=e2154] [cursor=pointer]:
+                - /url: "#horizontal-scaling"
+            - paragraph [ref=e2155]:
+              - strong [ref=e2156]: Node Agents
+              - text: ":"
+            - list [ref=e2157]:
+              - listitem [ref=e2158]: Add more compute nodes as needed
+              - listitem [ref=e2159]: Each node operates independently
+              - listitem [ref=e2160]: No coordination required between nodes
+            - paragraph [ref=e2161]:
+              - strong [ref=e2162]: Build Workers
+              - text: ":"
+            - list [ref=e2163]:
+              - listitem [ref=e2164]: Run multiple worker processes
+              - listitem [ref=e2165]: Job queue prevents conflicts
+              - listitem [ref=e2166]: Scale based on build load
+            - paragraph [ref=e2167]:
+              - strong [ref=e2168]: API Servers
+              - text: ":"
+            - list [ref=e2169]:
+              - listitem [ref=e2170]: Stateless design enables load balancing
+              - listitem [ref=e2171]: Session state in JWT tokens
+              - listitem [ref=e2172]: Database connection pooling
+            - heading "Performance Optimizations#" [level=3] [ref=e2173]:
+              - text: Performance Optimizations
+              - link "#" [ref=e2174] [cursor=pointer]:
+                - /url: "#performance-optimizations"
+            - paragraph [ref=e2175]:
+              - strong [ref=e2176]: Cache Locality
+              - text: ":"
+            - list [ref=e2177]:
+              - listitem [ref=e2178]: Scheduler prefers nodes with cached artifacts
+              - listitem [ref=e2179]: Reduces network transfer time
+              - listitem [ref=e2180]: Improves deployment speed
+            - paragraph [ref=e2181]:
+              - strong [ref=e2182]: Binary Caching
+              - text: ":"
+            - list [ref=e2183]:
+              - listitem [ref=e2184]: Attic caches all build artifacts
+              - listitem [ref=e2185]: Deduplication reduces storage
+              - listitem [ref=e2186]: Compression reduces bandwidth
+            - paragraph [ref=e2187]:
+              - strong [ref=e2188]: Connection Pooling
+              - text: ":"
+            - list [ref=e2189]:
+              - listitem [ref=e2190]: Database connection reuse
+              - listitem [ref=e2191]: gRPC connection multiplexing
+              - listitem [ref=e2192]: HTTP/2 for API requests
+            - heading "Security Architecture#" [level=2] [ref=e2193]:
+              - text: Security Architecture
+              - link "#" [ref=e2194] [cursor=pointer]:
+                - /url: "#security-architecture"
+            - heading "Authentication#" [level=3] [ref=e2195]:
+              - text: Authentication
+              - link "#" [ref=e2196] [cursor=pointer]:
+                - /url: "#authentication"
+            - paragraph [ref=e2197]:
+              - strong [ref=e2198]: JWT Tokens
+              - text: ":"
+            - list [ref=e2199]:
+              - listitem [ref=e2200]: Stateless authentication
+              - listitem [ref=e2201]: Configurable expiry
+              - listitem [ref=e2202]: Signed with secret key
+            - paragraph [ref=e2203]:
+              - strong [ref=e2204]: API Keys
+              - text: ":"
+            - list [ref=e2205]:
+              - listitem [ref=e2206]: Long-lived credentials for automation
+              - listitem [ref=e2207]: Scoped to organizations
+              - listitem [ref=e2208]: Revocable
+            - heading "Authorization#" [level=3] [ref=e2209]:
+              - text: Authorization
+              - link "#" [ref=e2210] [cursor=pointer]:
+                - /url: "#authorization"
+            - paragraph [ref=e2211]:
+              - strong [ref=e2212]: Role-Based Access Control (RBAC)
+              - text: ":"
+            - list [ref=e2213]:
+              - listitem [ref=e2214]: "Owner: Full control"
+              - listitem [ref=e2215]: "Admin: Manage resources"
+              - listitem [ref=e2216]: "Member: Read-only access"
+            - paragraph [ref=e2217]:
+              - strong [ref=e2218]: Resource Isolation
+              - text: ":"
+            - list [ref=e2219]:
+              - listitem [ref=e2220]: Organization-level separation
+              - listitem [ref=e2221]: Users can only access their org’s resources
+            - heading "Secrets Management#" [level=3] [ref=e2222]:
+              - text: Secrets Management
+              - link "#" [ref=e2223] [cursor=pointer]:
+                - /url: "#secrets-management"
+            - paragraph [ref=e2224]:
+              - strong [ref=e2225]: SOPS Encryption
+              - text: ":"
+            - list [ref=e2226]:
+              - listitem [ref=e2227]: Age-based encryption
+              - listitem [ref=e2228]: Secrets encrypted at rest
+              - listitem [ref=e2229]: Decrypted only at deployment time
+            - paragraph [ref=e2230]:
+              - strong [ref=e2231]: Key Management
+              - text: ":"
+            - list [ref=e2232]:
+              - listitem [ref=e2233]: Public key for encryption
+              - listitem [ref=e2234]: Private key on nodes for decryption
+              - listitem [ref=e2235]: Key rotation support
+            - heading "Next Steps#" [level=2] [ref=e2236]:
+              - text: Next Steps
+              - link "#" [ref=e2237] [cursor=pointer]:
+                - /url: "#next-steps"
+            - paragraph [ref=e2238]: "Now that you understand the architecture, explore these topics:"
+            - list [ref=e2239]:
+              - listitem [ref=e2240]:
+                - link "Development Setup" [ref=e2241] [cursor=pointer]:
+                  - /url: /docs/developer-guide/development-setup
+                - text: "- Set up your development environment"
+              - listitem [ref=e2242]:
+                - link "Project Structure" [ref=e2243] [cursor=pointer]:
+                  - /url: /docs/developer-guide/project-structure
+                - text: "- Navigate the codebase"
+              - listitem [ref=e2244]:
+                - link "Build System" [ref=e2245] [cursor=pointer]:
+                  - /url: /docs/developer-guide/build-system
+                - text: "- Understand the build process"
+              - listitem [ref=e2246]:
+                - link "gRPC Protocol" [ref=e2247] [cursor=pointer]:
+                  - /url: /docs/developer-guide/grpc-protocol
+                - text: "- Deep dive into node communication"
+              - listitem [ref=e2248]:
+                - link "Scheduler Design" [ref=e2249] [cursor=pointer]:
+                  - /url: /docs/developer-guide/scheduler-design
+                - text: "- Learn about deployment scheduling"
+      - region "Additional content" [ref=e2250]:
+        - generic [ref=e2252]:
+          - link "Edit on GitHub" [ref=e2253] [cursor=pointer]:
+            - /url: https://github.com/cworld1/astro-theme-pure/edit/main/src/content/docs/developer-guide/architecture-overview.mdx
+            - img [ref=e2254]
+            - text: Edit on GitHub
+          - generic [ref=e2259]:
+            - heading "DOCS" [level=2] [ref=e2260]
+            - list [ref=e2261]:
+              - listitem [ref=e2262]:
+                - button "Setup" [expanded] [ref=e2263] [cursor=pointer]:
+                  - img [ref=e2264]
+                  - generic [ref=e2266]: Setup
+                - list [ref=e2267]:
+                  - listitem [ref=e2268]:
+                    - link "Getting Started" [ref=e2269] [cursor=pointer]:
+                      - /url: /docs/setup/getting-started
+                  - listitem [ref=e2270]:
+                    - link "Authoring Content" [ref=e2271] [cursor=pointer]:
+                      - /url: /docs/setup/content
+                  - listitem [ref=e2272]:
+                    - link "Deployment" [ref=e2273] [cursor=pointer]:
+                      - /url: /docs/setup/deployment
+                  - listitem [ref=e2274]:
+                    - link "Configuration" [ref=e2275] [cursor=pointer]:
+                      - /url: /docs/setup/configuration
+              - listitem [ref=e2276]:
+                - button "Integrations" [expanded] [ref=e2277] [cursor=pointer]:
+                  - img [ref=e2278]
+                  - generic [ref=e2280]: Integrations
+                - list [ref=e2281]:
+                  - listitem [ref=e2282]:
+                    - link "User Components" [ref=e2283] [cursor=pointer]:
+                      - /url: /docs/integrations/components
+                  - listitem [ref=e2284]:
+                    - link "Advanced Components" [ref=e2285] [cursor=pointer]:
+                      - /url: /docs/integrations/advanced
+                  - listitem [ref=e2286]:
+                    - link "Comment System" [ref=e2287] [cursor=pointer]:
+                      - /url: /docs/integrations/comment
+                  - listitem [ref=e2288]:
+                    - link "Friend Links" [ref=e2289] [cursor=pointer]:
+                      - /url: /docs/integrations/links
+                  - listitem [ref=e2290]:
+                    - link "Content Presentation" [ref=e2291] [cursor=pointer]:
+                      - /url: /docs/integrations/content-present
+                  - listitem [ref=e2292]:
+                    - link "UnoCSS & Styles" [ref=e2293] [cursor=pointer]:
+                      - /url: /docs/integrations/unocss
+                  - listitem [ref=e2294]:
+                    - link "Other Integrations" [ref=e2295] [cursor=pointer]:
+                      - /url: /docs/integrations/others
+              - listitem [ref=e2296]:
+                - button "Advanced" [expanded] [ref=e2297] [cursor=pointer]:
+                  - img [ref=e2298]
+                  - generic [ref=e2300]: Advanced
+                - list [ref=e2301]:
+                  - listitem [ref=e2302]:
+                    - link "Update Theme" [ref=e2303] [cursor=pointer]:
+                      - /url: /docs/advanced/update
+                  - listitem [ref=e2304]:
+                    - link "Customize Theme" [ref=e2305] [cursor=pointer]:
+                      - /url: /docs/advanced/customize
+                  - listitem [ref=e2306]:
+                    - link "Optimize Your Site" [ref=e2307] [cursor=pointer]:
+                      - /url: /docs/advanced/optimize
+                  - listitem [ref=e2308]:
+                    - link "FAQs" [ref=e2309] [cursor=pointer]:
+                      - /url: /docs/advanced/faq
+                  - listitem [ref=e2310]:
+                    - link "About Narvana" [ref=e2311] [cursor=pointer]:
+                      - /url: /docs/advanced/about
+      - button "Back to Top" [ref=e2314] [cursor=pointer]:
+        - generic [ref=e2315]:
+          - generic [ref=e2316]: "10"
+          - generic [ref=e2317]: "%"
+        - img [ref=e2318]
+    - contentinfo [ref=e2322]:
+      - generic [ref=e2324]:
+        - generic [ref=e2325]:
+          - generic [ref=e2326]: © 2026 Narvana Labs
+          - generic [ref=e2327]:
+            - link "Astro" [ref=e2328] [cursor=pointer]:
+              - /url: https://github.com/withastro/astro
+            - text: "&"
+            - link "Pure" [ref=e2329] [cursor=pointer]:
+              - /url: https://github.com/cworld1/astro-theme-pure
+            - text: theme powered
+        - generic [ref=e2330]:
+          - link "GitHub" [ref=e2331] [cursor=pointer]:
+            - /url: https://github.com/narvanalabs/control-plane
+            - img [ref=e2332]
+          - link "RSS" [ref=e2336] [cursor=pointer]:
+            - /url: /rss.xml
+            - img [ref=e2337]
+  - generic [ref=e2343]:
+    - button "Menu" [ref=e2344]:
+      - img [ref=e2346]
+      - generic: Menu
+    - button "Inspect" [ref=e2350]:
+      - img [ref=e2352]
+      - generic: Inspect
+    - button "Audit" [ref=e2354]:
+      - generic [ref=e2355]:
+        - img [ref=e2356]
+        - img [ref=e2359]
+      - generic: Audit
+    - button "Settings" [ref=e2362]:
+      - img [ref=e2364]
+      - generic: Settings
+```

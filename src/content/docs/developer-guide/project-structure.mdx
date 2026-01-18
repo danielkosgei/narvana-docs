@@ -1,0 +1,571 @@
+---
+title: 'Project Structure'
+description: 'Navigate the codebase organization of control-plane and node-agent'
+category: 'developer-guide'
+order: 3
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Overview
+
+Narvana consists of two main Go projects: the control plane and the node agent. Both follow standard Go project layout conventions with clear separation of concerns.
+
+## Control Plane Structure
+
+```
+control-plane/
+├── api/proto/              # gRPC protocol definitions
+├── bin/                    # Compiled binaries (gitignored)
+├── cmd/                    # Application entry points
+│   ├── api/                # API server main
+│   ├── web/                # Web UI server main
+│   └── worker/             # Build worker main
+├── deploy/                 # Deployment configurations
+│   ├── systemd/            # systemd service files
+│   └── docker/             # Docker configurations
+├── internal/               # Private application code
+│   ├── agent/              # Control plane agent client
+│   ├── api/                # HTTP API implementation
+│   ├── auth/               # Authentication & authorization
+│   ├── builder/            # Build system
+│   ├── cleanup/            # Resource cleanup services
+│   ├── deploy/             # Deployment utilities
+│   ├── grpc/               # gRPC server & node management
+│   ├── integrations/       # External service integrations
+│   ├── logs/               # Log streaming
+│   ├── models/             # Domain models
+│   ├── podman/             # Podman client
+│   ├── queue/              # Build job queue
+│   ├── scheduler/          # Deployment scheduler
+│   ├── secrets/            # Secrets management (SOPS)
+│   ├── shutdown/           # Graceful shutdown
+│   ├── store/              # Database access layer
+│   ├── terminal/           # Terminal/TTY services
+│   └── validation/         # Input validation
+├── migrations/             # SQL database migrations
+├── pkg/                    # Public packages
+│   ├── config/             # Configuration loading
+│   └── logger/             # Structured logging
+├── scripts/                # Development scripts
+├── testdata/               # Test fixtures
+├── web/                    # Web UI (templ templates)
+│   ├── components/         # Reusable UI components
+│   ├── layouts/            # Page layouts
+│   └── pages/              # Page templates
+├── flake.nix               # Nix development environment
+├── go.mod                  # Go module definition
+├── go.sum                  # Go module checksums
+└── Makefile                # Build and development commands
+```
+
+### Key Directories
+
+#### `cmd/` - Entry Points
+
+Contains the main packages for each executable:
+
+**`cmd/api/`**: HTTP and gRPC API server
+- Initializes database connections
+- Sets up HTTP routes and middleware
+- Starts gRPC server for node communication
+- Handles graceful shutdown
+
+**`cmd/worker/`**: Build worker process
+- Dequeues build jobs
+- Executes builds (Nix, Docker)
+- Pushes artifacts to Attic
+- Updates deployment status
+
+**`cmd/web/`**: Web UI server
+- Serves templ-generated HTML
+- Provides dashboard and management interface
+- Proxies API requests
+
+#### `internal/api/` - HTTP API
+
+```
+internal/api/
+├── errors/                 # Error handling utilities
+├── handlers/               # HTTP request handlers
+│   ├── apps.go             # Application management
+│   ├── auth.go             # Authentication endpoints
+│   ├── builds.go           # Build job endpoints
+│   ├── deployments.go      # Deployment endpoints
+│   ├── nodes.go            # Node management
+│   ├── orgs.go             # Organization endpoints
+│   ├── secrets.go          # Secrets management
+│   ├── services.go         # Service endpoints
+│   └── users.go            # User management
+├── health/                 # Health check endpoints
+├── middleware/             # HTTP middleware
+│   ├── auth.go             # JWT authentication
+│   ├── cors.go             # CORS handling
+│   ├── logging.go          # Request logging
+│   └── recovery.go         # Panic recovery
+└── server.go               # HTTP server setup
+```
+
+**Responsibilities**:
+- Parse and validate HTTP requests
+- Call business logic in other packages
+- Format and return HTTP responses
+- Handle authentication and authorization
+
+#### `internal/auth/` - Authentication & Authorization
+
+```
+internal/auth/
+├── service.go              # Authentication service
+├── rbac.go                 # Role-based access control
+├── auth_property_test.go   # Property-based tests
+└── rbac_property_test.go   # RBAC property tests
+```
+
+**Key Components**:
+- JWT token generation and validation
+- Password hashing (bcrypt)
+- Role-based access control (Owner, Admin, Member)
+- Organization-level resource isolation
+
+#### `internal/builder/` - Build System
+
+```
+internal/builder/
+├── buildtype/              # Build type definitions
+├── cache/                  # Build caching logic
+├── clone/                  # Git repository cloning
+├── detector/               # Language/framework detection
+├── entrypoint/             # Container entrypoint generation
+├── errors/                 # Build error types
+├── executor/               # Build execution
+├── flakelock/              # Nix flake.lock handling
+├── hash/                   # Content hashing
+├── metrics/                # Build metrics
+├── retry/                  # Retry logic
+├── templates/              # Nix flake templates
+├── attic.go                # Attic binary cache client
+├── clone.go                # Repository cloning
+├── health.go               # Build worker health
+├── lifecycle.go            # Build lifecycle management
+├── nix.go                  # Nix build execution
+├── oci.go                  # OCI/Docker builds
+├── recovery.go             # Build error recovery
+├── worker.go               # Build worker implementation
+└── *_property_test.go      # Property-based tests
+```
+
+**Build Strategies**:
+- `flake`: Use existing flake.nix
+- `auto-go`: Auto-generate Go flake
+- `auto-rust`: Auto-generate Rust flake
+- `auto-node`: Auto-generate Node.js flake
+- `auto-python`: Auto-generate Python flake
+- `auto-database`: Generate database service flake
+- `dockerfile`: Build from Dockerfile
+- `nixpacks`: Use Nixpacks
+
+#### `internal/grpc/` - gRPC Server
+
+```
+internal/grpc/
+├── handlers.go             # gRPC request handlers
+├── health.go               # gRPC health checks
+├── interceptors.go         # gRPC middleware
+├── node_manager.go         # Node connection management
+├── server.go               # gRPC server setup
+└── *_property_test.go      # Property-based tests
+```
+
+**Responsibilities**:
+- Maintain bidirectional streams with nodes
+- Send deployment commands to nodes
+- Receive status updates from nodes
+- Handle node registration and heartbeats
+- Stream logs from nodes
+
+#### `internal/scheduler/` - Deployment Scheduler
+
+```
+internal/scheduler/
+├── deployment.go           # Deployment orchestration
+├── grpc_agent.go           # gRPC agent interface
+├── health.go               # Scheduler health
+├── placement.go            # Node placement algorithm
+├── scheduler.go            # Main scheduler logic
+└── *_property_test.go      # Property-based tests
+```
+
+**Placement Algorithm**:
+1. Filter healthy nodes with capacity
+2. Score nodes based on:
+   - Available resources
+   - Cache locality (has artifact)
+   - Current load
+3. Select highest-scoring node
+4. Send deployment command via gRPC
+
+#### `internal/store/` - Database Layer
+
+```
+internal/store/
+├── postgres/               # PostgreSQL implementation
+│   ├── apps.go             # App queries
+│   ├── builds.go           # Build queries
+│   ├── deployments.go      # Deployment queries
+│   ├── nodes.go            # Node queries
+│   ├── orgs.go             # Organization queries
+│   ├── secrets.go          # Secret queries
+│   ├── services.go         # Service queries
+│   └── users.go            # User queries
+└── store.go                # Store interface
+```
+
+**Design Principles**:
+- Interface-based design for testability
+- SQL queries in dedicated files
+- Transaction support
+- Connection pooling
+
+#### `internal/models/` - Domain Models
+
+```
+internal/models/
+├── app.go                  # Application model
+├── build.go                # Build job model
+├── deployment.go           # Deployment model
+├── domain.go               # Custom domain model
+├── node.go                 # Node model
+├── org.go                  # Organization model
+├── secret.go               # Secret model
+├── service_state.go        # Service state model
+└── *_property_test.go      # Property-based tests
+```
+
+**Key Models**:
+- `App`: Application container
+- `Service`: Individual service within an app
+- `Deployment`: Deployment instance
+- `BuildJob`: Build task
+- `Node`: Compute node
+- `Organization`: Multi-tenant organization
+
+#### `migrations/` - Database Migrations
+
+```
+migrations/
+├── 000001_initial_schema.up.sql
+├── 000001_initial_schema.down.sql
+├── 000002_add_secrets.up.sql
+├── 000002_add_secrets.down.sql
+└── ...
+```
+
+**Migration Tool**: golang-migrate
+- Sequential versioning
+- Up and down migrations
+- Atomic transactions
+
+## Node Agent Structure
+
+```
+node-agent/
+├── api/proto/              # gRPC protocol definitions
+├── bin/                    # Compiled binaries (gitignored)
+├── cmd/agent/              # Application entry point
+├── deploy/                 # Deployment configurations
+│   ├── systemd/            # systemd service files
+│   └── config/             # Configuration examples
+├── internal/               # Private application code
+│   ├── api/                # gRPC server (agent API)
+│   ├── capacity/           # Deployment slot tracking
+│   ├── config/             # Configuration loading
+│   ├── controlplane/       # Control plane gRPC client
+│   ├── deployment/         # Container lifecycle management
+│   ├── health/             # HTTP health checking
+│   ├── heartbeat/          # Node registration & heartbeats
+│   ├── logs/               # Log capture & streaming
+│   ├── models/             # Core data types
+│   ├── nix/                # Nix/Attic integration
+│   ├── podman/             # Podman REST API client
+│   ├── resources/          # System resource collection
+│   ├── router/             # Caddy routing integration
+│   ├── secrets/            # SOPS secrets decryption
+│   ├── shutdown/           # Graceful shutdown coordination
+│   └── state/              # Local state persistence
+├── pkg/                    # Public packages
+├── testdata/               # Test fixtures
+├── flake.nix               # Nix development environment
+├── go.mod                  # Go module definition
+├── go.sum                  # Go module checksums
+└── Makefile                # Build and development commands
+```
+
+### Key Directories
+
+#### `cmd/agent/` - Entry Point
+
+Single main package that:
+- Loads configuration
+- Initializes all services
+- Connects to control plane
+- Starts gRPC server
+- Handles graceful shutdown
+
+#### `internal/controlplane/` - Control Plane Client
+
+```
+internal/controlplane/
+├── client.go               # gRPC client implementation
+├── handler.go              # Command handler
+├── client_property_test.go # Property-based tests
+└── testdata/               # Test fixtures
+```
+
+**Responsibilities**:
+- Establish gRPC connection to control plane
+- Send registration and heartbeats
+- Receive deployment commands
+- Report status updates
+- Stream logs
+
+#### `internal/deployment/` - Deployment Manager
+
+```
+internal/deployment/
+├── manager.go              # Deployment lifecycle manager
+├── manager_property_test.go # Property-based tests
+└── testdata/               # Test fixtures
+```
+
+**Responsibilities**:
+- Receive deployment commands
+- Fetch artifacts (OCI or Nix)
+- Create containers with Podman
+- Start and monitor containers
+- Handle container failures
+- Report status to control plane
+
+#### `internal/podman/` - Podman Client
+
+```
+internal/podman/
+├── client.go               # Podman REST API client
+└── client_property_test.go # Property-based tests
+```
+
+**Operations**:
+- Pull images
+- Create containers
+- Start/stop containers
+- Inspect container status
+- Stream container logs
+- Remove containers
+
+#### `internal/nix/` - Nix Integration
+
+```
+internal/nix/
+├── fetcher.go              # Nix closure fetcher
+├── fetcher_property_test.go # Property-based tests
+└── testdata/               # Test fixtures
+```
+
+**Responsibilities**:
+- Fetch Nix closures from Attic
+- Verify signatures
+- Extract store paths
+- Prepare for container execution
+
+#### `internal/health/` - Health Checker
+
+```
+internal/health/
+├── checker.go              # HTTP health check implementation
+└── checker_property_test.go # Property-based tests
+```
+
+**Features**:
+- Configurable HTTP health checks
+- Retry logic with backoff
+- Timeout handling
+- Status reporting
+
+#### `internal/state/` - State Persistence
+
+```
+internal/state/
+├── store.go                # Local state storage
+└── store_test.go           # Unit tests
+```
+
+**Persisted State**:
+- Active deployments
+- Container IDs
+- Health check status
+- Resource usage
+
+## Module Organization
+
+### Internal vs Public Packages
+
+**`internal/`**: Private packages
+- Cannot be imported by external projects
+- Contains implementation details
+- Most application code lives here
+
+**`pkg/`**: Public packages
+- Can be imported by external projects
+- Contains reusable utilities
+- Minimal dependencies
+
+**`cmd/`**: Executable entry points
+- One package per binary
+- Minimal logic (mostly wiring)
+- Imports from internal/
+
+### Package Naming Conventions
+
+**Single-word names**: Preferred
+- `auth` not `authentication`
+- `store` not `datastore`
+- `queue` not `jobqueue`
+
+**Descriptive names**: When necessary
+- `scheduler` for deployment scheduling
+- `validation` for input validation
+- `middleware` for HTTP middleware
+
+**Avoid stuttering**:
+- ✅ `auth.Service` not `auth.AuthService`
+- ✅ `store.Store` not `store.DataStore`
+
+### Dependency Direction
+
+```
+cmd/
+  ↓
+internal/api/
+  ↓
+internal/auth/, internal/store/, internal/scheduler/
+  ↓
+internal/models/
+  ↓
+pkg/
+```
+
+**Rules**:
+- Higher layers depend on lower layers
+- Lower layers never import higher layers
+- `models` has minimal dependencies
+- `pkg` has no internal dependencies
+
+## Testing Organization
+
+### Test File Naming
+
+**Unit tests**: `*_test.go`
+```
+scheduler.go
+scheduler_test.go
+```
+
+**Property-based tests**: `*_property_test.go`
+```
+scheduler.go
+scheduler_property_test.go
+```
+
+**Integration tests**: `*_integration_test.go`
+```
+deployment_integration_test.go
+```
+
+### Test Packages
+
+**Same package tests**: Access private members
+```go
+package scheduler
+
+func TestPlacement(t *testing.T) {
+    // Can access private functions
+}
+```
+
+**External package tests**: Test public API only
+```go
+package scheduler_test
+
+import "github.com/narvanalabs/control-plane/internal/scheduler"
+
+func TestScheduler(t *testing.T) {
+    // Only access exported functions
+}
+```
+
+## Configuration Files
+
+### Control Plane
+
+**`flake.nix`**: Development environment
+- Defines all dependencies
+- Sets up PostgreSQL
+- Provides development tools
+
+**`go.mod`**: Go dependencies
+- Module path
+- Go version
+- Direct dependencies
+
+**`Makefile`**: Build commands
+- `make build`: Build binaries
+- `make test`: Run tests
+- `make migrate-up`: Apply migrations
+- `make dev-all`: Run all services
+
+**`Procfile.dev`**: Overmind process definitions
+- API server
+- Build worker
+- Web UI
+- Attic cache
+
+### Node Agent
+
+**`flake.nix`**: Development environment
+- Go toolchain
+- protoc and plugins
+- golangci-lint
+
+**`go.mod`**: Go dependencies
+- Module path
+- Go version
+- Direct dependencies
+
+**`Makefile`**: Build commands
+- `make build`: Build binary
+- `make test`: Run tests
+- `make dev`: Run agent
+
+## Code Generation
+
+### Protocol Buffers
+
+**Source**: `api/proto/*.proto`
+**Generated**: `api/proto/*.pb.go`, `api/proto/*_grpc.pb.go`
+**Command**: `make proto`
+
+### Templ Templates (Control Plane)
+
+**Source**: `web/**/*.templ`
+**Generated**: `web/**/*_templ.go`
+**Command**: `cd web && templ generate`
+
+## Next Steps
+
+Now that you understand the project structure:
+
+- [Build System](/docs/developer-guide/build-system) - Learn about the build process
+- [Testing](/docs/developer-guide/testing) - Understand the testing strategy
+- [gRPC Protocol](/docs/developer-guide/grpc-protocol) - Deep dive into node communication
+- [Contributing](/docs/developer-guide/contributing) - Start contributing code

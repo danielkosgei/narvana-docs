@@ -1,0 +1,51 @@
+---
+title: 'List Nodes'
+description: 'Retrieve a list of all registered nodes'
+endpoint: '/v1/nodes'
+method: 'GET'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/nodes"
+  description="Retrieve a list of all registered compute nodes in the cluster."
+  auth={true}
+/>
+
+## Response (200 OK)
+
+```json
+{
+  "data": [
+    {
+      "id": "node_001",
+      "hostname": "node-1.example.com",
+      "status": "online",
+      "capacity": {
+        "cpu": 8,
+        "memory": 16384
+      },
+      "available": {
+        "cpu": 4,
+        "memory": 8192
+      },
+      "deploymentCount": 5,
+      "lastHeartbeat": "2024-01-17T10:00:00Z",
+      "createdAt": "2024-01-15T08:00:00Z"
+    }
+  ]
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/nodes
+```
+

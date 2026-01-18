@@ -1,0 +1,668 @@
+---
+title: 'Node Agent Installation'
+description: 'Step-by-step guide to installing and configuring the Narvana Node Agent'
+category: 'node-agent'
+order: 2
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## Prerequisites
+
+Before installing the node agent, ensure your system meets these requirements:
+
+### System Requirements
+
+- **Operating System**: Linux (Ubuntu 20.04+, Debian 11+, RHEL 8+, or similar)
+- **Architecture**: x86_64 (amd64) or aarch64 (arm64)
+- **Memory**: Minimum 2 GB RAM (4 GB+ recommended)
+- **Disk**: Minimum 20 GB free space (50 GB+ recommended for containers)
+- **Network**: Stable connection to control plane
+
+### Required Software
+
+- **Nix**: Package manager for reproducible builds
+- **Podman**: Container runtime (version 4.0+)
+- **systemd**: For service management
+- **curl** or **wget**: For downloading binaries
+
+<Aside type='note'>
+The node agent requires both Nix and Podman to support both deployment modes. You can install them as part of the setup process.
+</Aside>
+
+## Installation Methods
+
+Choose the installation method that best fits your environment:
+
+1. **Quick Install** (Recommended): Automated script for most users
+2. **Manual Install**: Step-by-step installation for custom setups
+3. **Nix Flake**: Declarative installation using Nix
+
+## Quick Install
+
+The quickest way to install the node agent is using the automated install script:
+
+### Download and Run Install Script
+
+```bash
+curl -fsSL https://install.narvana.dev/node-agent.sh | bash
+```
+
+Or if you prefer to inspect the script first:
+
+```bash
+curl -fsSL https://install.narvana.dev/node-agent.sh -o install-node-agent.sh
+chmod +x install-node-agent.sh
+./install-node-agent.sh
+```
+
+### What the Script Does
+
+The install script performs these steps:
+
+1. Detects your operating system and architecture
+2. Installs Nix if not already present
+3. Installs Podman if not already present
+4. Downloads the latest node agent binary
+5. Creates systemd service file
+6. Sets up configuration directory
+7. Generates initial configuration file
+
+<Aside type='tip'>
+The script is idempotent - you can run it multiple times safely. It will skip steps that are already completed.
+</Aside>
+
+### Post-Install Configuration
+
+After the script completes, you need to configure the agent:
+
+1. Edit the configuration file:
+
+```bash
+sudo nano /etc/narvana/node-agent.yaml
+```
+
+2. Set the control plane URL and authentication:
+
+```yaml
+control_plane:
+  url: "grpc://your-control-plane.example.com:50051"
+  tls:
+    enabled: true
+    cert_file: "/etc/narvana/certs/node.crt"
+    key_file: "/etc/narvana/certs/node.key"
+    ca_file: "/etc/narvana/certs/ca.crt"
+
+node:
+  name: "node-01"
+  region: "us-east-1"
+  zone: "us-east-1a"
+```
+
+3. Start the service:
+
+```bash
+sudo systemctl enable narvana-node-agent
+sudo systemctl start narvana-node-agent
+```
+
+4. Verify it's running:
+
+```bash
+sudo systemctl status narvana-node-agent
+```
+
+## Manual Installation
+
+For more control over the installation process, follow these manual steps:
+
+### Step 1: Install Nix
+
+Install Nix package manager:
+
+```bash
+curl -L https://nixos.org/nix/install | sh -s -- --daemon
+```
+
+After installation, reload your shell:
+
+```bash
+source /etc/profile.d/nix.sh
+```
+
+Verify Nix is installed:
+
+```bash
+nix --version
+```
+
+<Aside type='note'>
+The daemon installation is recommended for multi-user systems. For single-user systems, you can omit the `--daemon` flag.
+</Aside>
+
+### Step 2: Install Podman
+
+#### Ubuntu/Debian
+
+```bash
+sudo apt-get update
+sudo apt-get install -y podman
+```
+
+#### RHEL/CentOS/Fedora
+
+```bash
+sudo dnf install -y podman
+```
+
+#### From Source (if package not available)
+
+```bash
+# Install dependencies
+sudo apt-get install -y \
+  btrfs-progs \
+  git \
+  golang-go \
+  go-md2man \
+  iptables \
+  libassuan-dev \
+  libbtrfs-dev \
+  libc6-dev \
+  libdevmapper-dev \
+  libglib2.0-dev \
+  libgpgme-dev \
+  libgpg-error-dev \
+  libprotobuf-dev \
+  libprotobuf-c-dev \
+  libseccomp-dev \
+  libselinux1-dev \
+  libsystemd-dev \
+  pkg-config \
+  uidmap
+
+# Clone and build Podman
+git clone https://github.com/containers/podman.git
+cd podman
+make
+sudo make install
+```
+
+Verify Podman is installed:
+
+```bash
+podman --version
+```
+
+### Step 3: Download Node Agent Binary
+
+Download the latest release for your architecture:
+
+```bash
+# For x86_64
+curl -L https://github.com/narvanalabs/node-agent/releases/latest/download/node-agent-linux-amd64 \
+  -o node-agent
+
+# For aarch64
+curl -L https://github.com/narvanalabs/node-agent/releases/latest/download/node-agent-linux-arm64 \
+  -o node-agent
+```
+
+Make it executable and move to system path:
+
+```bash
+chmod +x node-agent
+sudo mv node-agent /usr/local/bin/
+```
+
+Verify installation:
+
+```bash
+node-agent --version
+```
+
+### Step 4: Create Configuration Directory
+
+Create directories for configuration and data:
+
+```bash
+sudo mkdir -p /etc/narvana
+sudo mkdir -p /var/lib/narvana
+sudo mkdir -p /var/log/narvana
+```
+
+### Step 5: Create Configuration File
+
+Create the main configuration file:
+
+```bash
+sudo nano /etc/narvana/node-agent.yaml
+```
+
+Add this basic configuration:
+
+```yaml
+# Control Plane Connection
+control_plane:
+  url: "grpc://control-plane.example.com:50051"
+  tls:
+    enabled: true
+    cert_file: "/etc/narvana/certs/node.crt"
+    key_file: "/etc/narvana/certs/node.key"
+    ca_file: "/etc/narvana/certs/ca.crt"
+
+# Node Identity
+node:
+  name: "node-01"
+  region: "us-east-1"
+  zone: "us-east-1a"
+  labels:
+    environment: "production"
+    tier: "compute"
+
+# Resource Limits
+resources:
+  max_containers: 100
+  max_cpu_cores: 0  # 0 = use all available
+  max_memory_gb: 0  # 0 = use all available
+  reserved_cpu_cores: 1
+  reserved_memory_gb: 2
+
+# Deployment Settings
+deployment:
+  mode: "oci"  # or "nix" or "auto"
+  pull_timeout: "10m"
+  start_timeout: "5m"
+  stop_timeout: "30s"
+
+# Podman Configuration
+podman:
+  socket: "unix:///run/podman/podman.sock"
+  network: "narvana"
+  storage_driver: "overlay"
+
+# Nix Configuration
+nix:
+  store_path: "/nix/store"
+  cache_url: "https://cache.narvana.dev"
+  binary_cache_public_keys:
+    - "cache.narvana.dev:abc123..."
+
+# Logging
+logging:
+  level: "info"  # debug, info, warn, error
+  format: "json"  # json or text
+  output: "/var/log/narvana/node-agent.log"
+
+# Metrics
+metrics:
+  enabled: true
+  port: 9090
+  path: "/metrics"
+
+# Heartbeat
+heartbeat:
+  interval: "30s"
+  timeout: "10s"
+```
+
+<Aside type='caution'>
+Make sure to replace the control plane URL and certificate paths with your actual values.
+</Aside>
+
+### Step 6: Set Up TLS Certificates
+
+The node agent requires TLS certificates for secure communication:
+
+#### Option 1: Generate Certificates from Control Plane
+
+Request certificates from your control plane:
+
+```bash
+# On the control plane
+narvana-ctl node generate-cert --name node-01 --output /tmp/node-01-certs
+
+# Copy certificates to the node
+scp /tmp/node-01-certs/* user@node-01:/tmp/
+```
+
+On the node, move certificates to the correct location:
+
+```bash
+sudo mkdir -p /etc/narvana/certs
+sudo mv /tmp/node.crt /etc/narvana/certs/
+sudo mv /tmp/node.key /etc/narvana/certs/
+sudo mv /tmp/ca.crt /etc/narvana/certs/
+sudo chmod 600 /etc/narvana/certs/node.key
+```
+
+#### Option 2: Use Existing PKI
+
+If you have an existing PKI infrastructure:
+
+```bash
+sudo mkdir -p /etc/narvana/certs
+sudo cp /path/to/your/node.crt /etc/narvana/certs/
+sudo cp /path/to/your/node.key /etc/narvana/certs/
+sudo cp /path/to/your/ca.crt /etc/narvana/certs/
+sudo chmod 600 /etc/narvana/certs/node.key
+```
+
+### Step 7: Create systemd Service
+
+Create a systemd service file:
+
+```bash
+sudo nano /etc/systemd/system/narvana-node-agent.service
+```
+
+Add this content:
+
+```ini
+[Unit]
+Description=Narvana Node Agent
+Documentation=https://docs.narvana.dev
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/local/bin/node-agent --config /etc/narvana/node-agent.yaml
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=narvana-node-agent
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/narvana /var/log/narvana /run/podman
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target
+```
+
+<Aside type='note'>
+The service runs as root because it needs to manage Podman containers. In rootless mode, you can run it as a regular user.
+</Aside>
+
+### Step 8: Enable and Start Service
+
+Reload systemd and start the service:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable narvana-node-agent
+sudo systemctl start narvana-node-agent
+```
+
+Check the service status:
+
+```bash
+sudo systemctl status narvana-node-agent
+```
+
+View logs:
+
+```bash
+sudo journalctl -u narvana-node-agent -f
+```
+
+## Nix Flake Installation
+
+For NixOS or systems using Nix flakes:
+
+### Add to flake.nix
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    narvana.url = "github:narvanalabs/node-agent";
+  };
+
+  outputs = { self, nixpkgs, narvana }: {
+    nixosConfigurations.mynode = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        narvana.nixosModules.node-agent
+        {
+          services.narvana-node-agent = {
+            enable = true;
+            controlPlaneUrl = "grpc://control-plane.example.com:50051";
+            nodeName = "node-01";
+            region = "us-east-1";
+            zone = "us-east-1a";
+            
+            tls = {
+              enable = true;
+              certFile = "/etc/narvana/certs/node.crt";
+              keyFile = "/etc/narvana/certs/node.key";
+              caFile = "/etc/narvana/certs/ca.crt";
+            };
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+### Deploy Configuration
+
+```bash
+sudo nixos-rebuild switch --flake .#mynode
+```
+
+## Verification
+
+After installation, verify the node agent is working correctly:
+
+### Check Service Status
+
+```bash
+sudo systemctl status narvana-node-agent
+```
+
+Expected output:
+```
+● narvana-node-agent.service - Narvana Node Agent
+     Loaded: loaded (/etc/systemd/system/narvana-node-agent.service; enabled)
+     Active: active (running) since Fri 2025-01-17 10:00:00 UTC; 5min ago
+```
+
+### Check Logs
+
+```bash
+sudo journalctl -u narvana-node-agent -n 50
+```
+
+Look for successful connection messages:
+```
+{"level":"info","msg":"Connected to control plane","url":"grpc://control-plane.example.com:50051"}
+{"level":"info","msg":"Node registered successfully","node_id":"node_abc123"}
+{"level":"info","msg":"Heartbeat sent","status":"healthy"}
+```
+
+### Check Metrics
+
+If metrics are enabled, check the metrics endpoint:
+
+```bash
+curl http://localhost:9090/metrics
+```
+
+### Verify from Control Plane
+
+On the control plane, verify the node is registered:
+
+```bash
+narvana-ctl nodes list
+```
+
+You should see your node in the list with status "healthy".
+
+## Troubleshooting
+
+### Connection Issues
+
+If the agent can't connect to the control plane:
+
+1. **Check network connectivity**:
+```bash
+ping control-plane.example.com
+telnet control-plane.example.com 50051
+```
+
+2. **Verify TLS certificates**:
+```bash
+openssl x509 -in /etc/narvana/certs/node.crt -text -noout
+```
+
+3. **Check firewall rules**:
+```bash
+sudo iptables -L -n | grep 50051
+```
+
+### Podman Issues
+
+If Podman isn't working:
+
+1. **Check Podman status**:
+```bash
+podman info
+```
+
+2. **Test container creation**:
+```bash
+podman run --rm hello-world
+```
+
+3. **Check Podman socket**:
+```bash
+ls -la /run/podman/podman.sock
+```
+
+### Nix Issues
+
+If Nix builds are failing:
+
+1. **Verify Nix installation**:
+```bash
+nix-env --version
+nix-store --verify --check-contents
+```
+
+2. **Check Nix daemon**:
+```bash
+sudo systemctl status nix-daemon
+```
+
+3. **Test Nix build**:
+```bash
+nix build nixpkgs#hello
+```
+
+### Permission Issues
+
+If you encounter permission errors:
+
+1. **Check file permissions**:
+```bash
+ls -la /etc/narvana/
+ls -la /var/lib/narvana/
+```
+
+2. **Verify service user**:
+```bash
+ps aux | grep node-agent
+```
+
+3. **Check SELinux/AppArmor**:
+```bash
+# SELinux
+sudo getenforce
+sudo ausearch -m avc -ts recent
+
+# AppArmor
+sudo aa-status
+```
+
+## Upgrading
+
+To upgrade the node agent to a new version:
+
+### Using Quick Install Script
+
+```bash
+curl -fsSL https://install.narvana.dev/node-agent.sh | bash
+sudo systemctl restart narvana-node-agent
+```
+
+### Manual Upgrade
+
+```bash
+# Download new version
+curl -L https://github.com/narvanalabs/node-agent/releases/latest/download/node-agent-linux-amd64 \
+  -o node-agent
+
+# Replace binary
+sudo systemctl stop narvana-node-agent
+sudo mv node-agent /usr/local/bin/
+sudo chmod +x /usr/local/bin/node-agent
+
+# Restart service
+sudo systemctl start narvana-node-agent
+```
+
+### Nix Flake Upgrade
+
+```bash
+nix flake update
+sudo nixos-rebuild switch --flake .#mynode
+```
+
+<Aside type='caution'>
+Always check the release notes for breaking changes before upgrading. Some versions may require configuration updates.
+</Aside>
+
+## Uninstallation
+
+To completely remove the node agent:
+
+```bash
+# Stop and disable service
+sudo systemctl stop narvana-node-agent
+sudo systemctl disable narvana-node-agent
+
+# Remove service file
+sudo rm /etc/systemd/system/narvana-node-agent.service
+sudo systemctl daemon-reload
+
+# Remove binary
+sudo rm /usr/local/bin/node-agent
+
+# Remove configuration (optional)
+sudo rm -rf /etc/narvana
+sudo rm -rf /var/lib/narvana
+sudo rm -rf /var/log/narvana
+```
+
+## Next Steps
+
+Now that the node agent is installed:
+
+- [Configure the Node Agent](/docs/node-agent/configuration) - Detailed configuration options
+- [Understand Deployment Modes](/docs/node-agent/deployment-modes) - Learn about OCI vs Nix modes
+- [Monitor Node Operations](/docs/node-agent/operations) - Monitoring and troubleshooting
+

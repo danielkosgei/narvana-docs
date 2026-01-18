@@ -1,0 +1,134 @@
+---
+title: 'List Applications'
+description: 'Retrieve a list of all applications in your organization'
+endpoint: '/v1/apps'
+method: 'GET'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/apps"
+  description="Retrieve a paginated list of all applications accessible to the authenticated user within their organization."
+  auth={true}
+/>
+
+## Overview
+
+Returns a list of all applications that the authenticated user has access to. Results are paginated and can be filtered by various criteria.
+
+## Query Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `page` | integer | 1 | Page number for pagination |
+| `limit` | integer | 20 | Number of items per page (max: 100) |
+| `search` | string | - | Search applications by name or description |
+| `sortBy` | string | createdAt | Sort field (name, createdAt, updatedAt) |
+| `sortOrder` | string | desc | Sort order (asc, desc) |
+
+## Request
+
+```bash
+GET /v1/apps?page=1&limit=20&sortBy=name&sortOrder=asc
+```
+
+## Response
+
+### Success Response (200 OK)
+
+```json
+{
+  "data": [
+    {
+      "id": "app_abc123",
+      "name": "my-web-app",
+      "description": "My production web application",
+      "organizationID": "org_xyz789",
+      "createdAt": "2024-01-15T10:00:00Z",
+      "updatedAt": "2024-01-17T14:30:00Z",
+      "serviceCount": 3,
+      "deploymentCount": 12
+    },
+    {
+      "id": "app_def456",
+      "name": "api-service",
+      "description": "Backend API service",
+      "organizationID": "org_xyz789",
+      "createdAt": "2024-01-10T08:00:00Z",
+      "updatedAt": "2024-01-16T12:00:00Z",
+      "serviceCount": 2,
+      "deploymentCount": 8
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 2,
+    "totalPages": 1
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  "http://localhost:8080/api/v1/apps"
+```
+
+### With Search and Pagination
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  "http://localhost:8080/api/v1/apps?search=web&page=1&limit=10"
+```
+
+### JavaScript
+
+```javascript
+const token = localStorage.getItem('authToken');
+
+const response = await fetch('http://localhost:8080/api/v1/apps?page=1&limit=20', {
+  headers: {
+    'Authorization': `Bearer ${token}`
+  }
+});
+
+const { data: apps, pagination } = await response.json();
+console.log(`Found ${pagination.total} applications`);
+apps.forEach(app => {
+  console.log(`${app.name}: ${app.serviceCount} services`);
+});
+```
+
+### Python
+
+```python
+import requests
+
+headers = {'Authorization': f'Bearer {token}'}
+response = requests.get(
+    'http://localhost:8080/api/v1/apps',
+    headers=headers,
+    params={'page': 1, 'limit': 20}
+)
+
+data = response.json()
+print(f"Found {data['pagination']['total']} applications")
+for app in data['data']:
+    print(f"{app['name']}: {app['serviceCount']} services")
+```
+
+## Related Endpoints
+
+- [POST /v1/apps](/api/applications/create) - Create new application
+- [GET /v1/apps/\{appID\}](/api/applications/get) - Get application details
+- [GET /v1/apps/\{appID\}/services](/api/services/list) - List application services
+

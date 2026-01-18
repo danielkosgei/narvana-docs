@@ -1,0 +1,154 @@
+---
+title: 'Update Application'
+description: 'Update an existing application'
+endpoint: '/v1/apps/\{appID\}'
+method: 'PATCH'
+auth: true
+order: 4
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="PATCH"
+  path="/v1/apps/\{appID\}"
+  description="Update the name or description of an existing application. Only provided fields will be updated."
+  auth={true}
+/>
+
+## Overview
+
+Updates an application's metadata. This is a partial update endpoint - only fields provided in the request body will be modified.
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+
+## Request Body
+
+```json
+{
+  "name": "updated-app-name",
+  "description": "Updated application description"
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | No | New application name (must follow naming rules) |
+| `description` | string | No | New application description |
+
+## Response
+
+### Success Response (200 OK)
+
+```json
+{
+  "id": "app_abc123",
+  "name": "updated-app-name",
+  "description": "Updated application description",
+  "organizationID": "org_xyz789",
+  "createdAt": "2024-01-15T10:00:00Z",
+  "updatedAt": "2024-01-17T15:00:00Z"
+}
+```
+
+## Error Responses
+
+### 400 Bad Request
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid application name"
+  }
+}
+```
+
+### 404 Not Found
+
+```json
+{
+  "error": {
+    "code": "APP_NOT_FOUND",
+    "message": "Application not found"
+  }
+}
+```
+
+### 409 Conflict
+
+```json
+{
+  "error": {
+    "code": "APP_EXISTS",
+    "message": "An application with this name already exists"
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/apps/app_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "description": "Updated application description"
+  }'
+```
+
+### JavaScript
+
+```javascript
+const token = localStorage.getItem('authToken');
+const appID = 'app_abc123';
+
+const response = await fetch(`http://localhost:8080/api/v1/apps/$\{appID\}`, {
+  method: 'PATCH',
+  headers: {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    description: 'Updated application description'
+  })
+});
+
+const app = await response.json();
+console.log('Updated application:', app.name);
+```
+
+### Python
+
+```python
+import requests
+
+headers = {
+    'Authorization': f'Bearer {token}',
+    'Content-Type': 'application/json'
+}
+
+response = requests.patch(
+    f'http://localhost:8080/api/v1/apps/{app_id}',
+    headers=headers,
+    json={'description': 'Updated application description'}
+)
+
+app = response.json()
+print(f"Updated application: {app['name']}")
+```
+
+## Related Endpoints
+
+- [GET /v1/apps/\{appID\}](/api/applications/get) - Get application details
+- [DELETE /v1/apps/\{appID\}](/api/applications/delete) - Delete application
+

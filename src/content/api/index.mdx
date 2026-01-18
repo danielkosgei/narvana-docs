@@ -1,0 +1,311 @@
+---
+title: 'API Reference Overview'
+description: 'Complete API reference for Narvana control plane REST API'
+endpoint: '/api'
+method: 'GET'
+auth: false
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+# Narvana API Reference
+
+Welcome to the Narvana API reference documentation. This guide provides comprehensive information about all available REST API endpoints for interacting with the Narvana control plane.
+
+## API Structure
+
+The Narvana API is organized around REST principles. It uses predictable resource-oriented URLs, accepts JSON-encoded request bodies, returns JSON-encoded responses, and uses standard HTTP response codes, authentication, and verbs.
+
+### Base URL
+
+All API requests should be made to:
+
+```
+https://your-narvana-instance.com/api
+```
+
+For local development:
+
+```
+http://localhost:8080/api
+```
+
+### API Versioning
+
+The current API version is `v1`. All versioned endpoints are prefixed with `/v1`:
+
+```
+https://your-narvana-instance.com/api/v1/apps
+```
+
+## Authentication
+
+Most API endpoints require authentication using JWT (JSON Web Tokens). There are two ways to authenticate:
+
+### 1. JWT Token Authentication
+
+After logging in, you'll receive a JWT token that should be included in the `Authorization` header:
+
+```bash
+curl -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  https://your-narvana-instance.com/api/v1/apps
+```
+
+### 2. API Key Authentication
+
+For programmatic access, you can use API keys in the `X-API-Key` header:
+
+```bash
+curl -H "X-API-Key: YOUR_API_KEY" \
+  https://your-narvana-instance.com/api/v1/apps
+```
+
+### Obtaining a JWT Token
+
+To obtain a JWT token, use the login endpoint:
+
+```bash
+curl -X POST https://your-narvana-instance.com/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "your-password"
+  }'
+```
+
+Response:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": "usr_123",
+    "email": "user@example.com",
+    "name": "John Doe"
+  }
+}
+```
+
+## Getting Started Example
+
+Here's a complete example of authenticating and creating your first application:
+
+### Step 1: Login
+
+```bash
+# Login to get JWT token
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@example.com",
+    "password": "admin123"
+  }' | jq -r '.token')
+```
+
+### Step 2: Create an Application
+
+```bash
+# Create a new application
+curl -X POST http://localhost:8080/api/v1/apps \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "my-app",
+    "description": "My first Narvana application"
+  }'
+```
+
+Response:
+
+```json
+{
+  "id": "app_abc123",
+  "name": "my-app",
+  "description": "My first Narvana application",
+  "organizationID": "org_xyz789",
+  "createdAt": "2024-01-17T10:30:00Z",
+  "updatedAt": "2024-01-17T10:30:00Z"
+}
+```
+
+### Step 3: Create a Service
+
+```bash
+# Create a service within the application
+curl -X POST http://localhost:8080/api/v1/apps/app_abc123/services \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "web",
+    "buildStrategy": "auto-node",
+    "gitURL": "https://github.com/user/my-app.git",
+    "gitBranch": "main",
+    "resourceTier": "small"
+  }'
+```
+
+### Step 4: Deploy the Service
+
+```bash
+# Trigger a deployment
+curl -X POST http://localhost:8080/api/v1/apps/app_abc123/services/web/deploy \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+## HTTP Status Codes
+
+Narvana uses conventional HTTP response codes to indicate the success or failure of an API request:
+
+| Status Code | Meaning |
+|-------------|---------|
+| `200 OK` | The request was successful |
+| `201 Created` | A new resource was successfully created |
+| `204 No Content` | The request was successful but there's no content to return |
+| `400 Bad Request` | The request was invalid or cannot be served |
+| `401 Unauthorized` | Authentication is required or has failed |
+| `403 Forbidden` | The authenticated user doesn't have permission |
+| `404 Not Found` | The requested resource doesn't exist |
+| `409 Conflict` | The request conflicts with existing data |
+| `422 Unprocessable Entity` | Validation errors in the request body |
+| `500 Internal Server Error` | Something went wrong on the server |
+| `503 Service Unavailable` | The service is temporarily unavailable |
+
+## Error Response Format
+
+All error responses follow a consistent format:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request parameters",
+    "details": [
+      {
+        "field": "name",
+        "message": "Name is required"
+      }
+    ]
+  }
+}
+```
+
+## Rate Limiting
+
+API requests are rate-limited to prevent abuse. Current limits:
+
+- **Authenticated requests**: 1000 requests per hour
+- **Unauthenticated requests**: 100 requests per hour
+
+Rate limit information is included in response headers:
+
+```
+X-RateLimit-Limit: 1000
+X-RateLimit-Remaining: 999
+X-RateLimit-Reset: 1642435200
+```
+
+## Pagination
+
+List endpoints support pagination using query parameters:
+
+- `page`: Page number (default: 1)
+- `limit`: Items per page (default: 20, max: 100)
+
+Example:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://your-narvana-instance.com/api/v1/apps?page=2&limit=50"
+```
+
+Response includes pagination metadata:
+
+```json
+{
+  "data": [...],
+  "pagination": {
+    "page": 2,
+    "limit": 50,
+    "total": 150,
+    "totalPages": 3
+  }
+}
+```
+
+## API Endpoints
+
+The Narvana API is organized into the following resource groups:
+
+### Authentication
+- [POST /auth/setup](/api/authentication/setup) - Initial system setup
+- [GET /auth/can-register](/api/authentication/can-register) - Check registration availability
+- [POST /auth/register](/api/authentication/register) - Register new user
+- [POST /auth/login](/api/authentication/login) - User login
+
+### Applications
+- [GET /v1/apps](/api/applications/list) - List all applications
+- [POST /v1/apps](/api/applications/create) - Create new application
+- [GET /v1/apps/\{appID\}](/api/applications/get) - Get application details
+- [PATCH /v1/apps/\{appID\}](/api/applications/update) - Update application
+- [DELETE /v1/apps/\{appID\}](/api/applications/delete) - Delete application
+
+### Services
+- [GET /v1/apps/\{appID\}/services](/api/services/list) - List services
+- [POST /v1/apps/\{appID\}/services](/api/services/create) - Create service
+- [GET /v1/apps/\{appID\}/services/\{serviceName\}](/api/services/get) - Get service details
+- [PATCH /v1/apps/\{appID\}/services/\{serviceName\}](/api/services/update) - Update service
+- [DELETE /v1/apps/\{appID\}/services/\{serviceName\}](/api/services/delete) - Delete service
+
+### Deployments
+- [POST /v1/apps/\{appID\}/services/\{serviceName\}/deploy](/api/deployments/deploy-service) - Deploy service
+- [POST /v1/apps/\{appID\}/deploy](/api/deployments/deploy-app) - Deploy all services
+- [GET /v1/apps/\{appID\}/deployments](/api/deployments/list-app) - List app deployments
+- [GET /v1/deployments](/api/deployments/list) - List all deployments
+- [GET /v1/deployments/\{deploymentID\}](/api/deployments/get) - Get deployment details
+- [POST /v1/deployments/\{deploymentID\}/rollback](/api/deployments/rollback) - Rollback deployment
+
+### Builds
+- [GET /v1/builds](/api/builds/list) - List builds
+- [GET /v1/builds/\{buildID\}](/api/builds/get) - Get build details
+- [POST /v1/builds/\{buildID\}/retry](/api/builds/retry) - Retry failed build
+
+### Nodes
+- [GET /v1/nodes](/api/nodes/list) - List nodes
+- [POST /v1/nodes/register](/api/nodes/register) - Register new node
+- [POST /v1/nodes/heartbeat](/api/nodes/heartbeat) - Node heartbeat
+- [GET /v1/nodes/\{nodeID\}](/api/nodes/get) - Get node details
+
+### Organizations
+- [GET /v1/orgs](/api/organizations/list) - List organizations
+- [POST /v1/orgs](/api/organizations/create) - Create organization
+- [GET /v1/orgs/\{orgID\}](/api/organizations/get) - Get organization details
+- [PATCH /v1/orgs/\{orgID\}](/api/organizations/update) - Update organization
+- [DELETE /v1/orgs/\{orgID\}](/api/organizations/delete) - Delete organization
+
+### Users
+- [GET /v1/user/profile](/api/users/profile) - Get user profile
+- [PATCH /v1/user/profile](/api/users/update-profile) - Update user profile
+
+### Settings
+- [GET /v1/settings](/api/settings/get) - Get system settings
+- [PATCH /v1/settings](/api/settings/update) - Update system settings
+
+## Additional Resources
+
+- [Error Codes Reference](/api/errors) - Complete list of error codes
+- [Data Models Reference](/api/models) - Schema definitions for all data models
+- [User Guide](/docs/user-guide/authentication) - Learn how to use Narvana
+- [Developer Guide](/docs/developer-guide/architecture-overview) - Contribute to Narvana
+
+## Support
+
+If you encounter issues or have questions:
+
+- Check the [Troubleshooting Guide](/docs/user-guide/troubleshooting)
+- Visit [GitHub Issues](https://github.com/narvanalabs/control-plane/issues)
+- Join our community discussions
+

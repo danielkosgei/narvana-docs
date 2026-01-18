@@ -1,0 +1,42 @@
+---
+title: 'Delete Organization'
+description: 'Delete an organization and all its resources'
+endpoint: '/v1/orgs/\{orgID\}'
+method: 'DELETE'
+auth: true
+order: 5
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="DELETE"
+  path="/v1/orgs/\{orgID\}"
+  description="Permanently delete an organization and all its applications, services, and data. This action cannot be undone."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `orgID` | string | Unique organization identifier |
+
+## Response (204 No Content)
+
+No response body. The organization has been deleted.
+
+## Example Usage
+
+```bash
+curl -X DELETE http://localhost:8080/api/v1/orgs/org_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+## Notes
+
+- Only organization owners can delete organizations
+- All applications and services will be deleted
+- This operation cannot be undone
+

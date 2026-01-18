@@ -1,0 +1,61 @@
+---
+title: 'Get Build'
+description: 'Retrieve details of a specific build'
+endpoint: '/v1/builds/\{buildID\}'
+method: 'GET'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/builds/\{buildID\}"
+  description="Retrieve detailed information about a specific build including logs and artifacts."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `buildID` | string | Unique build identifier |
+
+## Response (200 OK)
+
+```json
+{
+  "id": "build_789",
+  "appID": "app_abc123",
+  "serviceName": "web",
+  "status": "success",
+  "buildStrategy": "auto-node",
+  "gitCommit": "abc123def456",
+  "gitBranch": "main",
+  "imageRef": "registry.example.com/app/web:abc123",
+  "nodeID": "node_001",
+  "createdAt": "2024-01-17T10:00:00Z",
+  "startedAt": "2024-01-17T10:00:30Z",
+  "completedAt": "2024-01-17T10:03:00Z",
+  "logs": [
+    {
+      "timestamp": "2024-01-17T10:00:30Z",
+      "message": "Starting Nix build..."
+    },
+    {
+      "timestamp": "2024-01-17T10:03:00Z",
+      "message": "Build completed successfully"
+    }
+  ]
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/builds/build_789
+```
+

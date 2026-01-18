@@ -1,0 +1,48 @@
+---
+title: 'Get System Settings'
+description: 'Retrieve system-wide settings'
+endpoint: '/v1/settings'
+method: 'GET'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/settings"
+  description="Retrieve system-wide settings. Only administrators can access this endpoint."
+  auth={true}
+/>
+
+## Response (200 OK)
+
+```json
+{
+  "registrationEnabled": true,
+  "inviteOnly": false,
+  "defaultResourceTier": "small",
+  "maxAppsPerOrg": 100,
+  "maxServicesPerApp": 50,
+  "buildTimeout": 3600,
+  "deploymentTimeout": 600,
+  "atticURL": "https://attic.example.com",
+  "updatedAt": "2024-01-17T10:00:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/settings
+```
+
+## Notes
+
+- Requires admin role
+- Returns current system configuration
+- Some settings may require restart to take effect
+

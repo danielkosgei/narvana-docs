@@ -1,0 +1,186 @@
+---
+/**
+ * Component Demo Page
+ * 
+ * This page demonstrates all the reusable components created for the Narvana documentation.
+ * It can be used for testing and visual verification during development.
+ */
+
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import Diagram from '@/components/Diagram.astro'
+import CodeBlock from '@/components/CodeBlock.astro'
+import APIEndpoint from '@/components/APIEndpoint.astro'
+import FeatureCard from '@/components/home/FeatureCard.astro'
+
+const meta = {
+  title: 'Component Demo',
+  description: 'Demonstration of reusable components for Narvana documentation'
+}
+
+const sampleCode = `function greet(name: string): string {
+  return \`Hello, \${name}!\`;
+}
+
+const message = greet("Narvana");
+console.log(message);`
+
+const diagramCode = `graph TD
+    A[Control Plane] -->|gRPC| B[Node Agent 1]
+    A -->|gRPC| C[Node Agent 2]
+    B -->|Deploy| D[Container 1]
+    C -->|Deploy| E[Container 2]`
+---
+
+<BaseLayout meta={meta}>
+  <div class='container mx-auto px-4 py-8 max-w-5xl'>
+    <h1 class='text-4xl font-bold mb-8'>Reusable Components Demo</h1>
+    
+    <section class='mb-12'>
+      <h2 class='text-2xl font-semibold mb-4'>1. Diagram Component</h2>
+      <p class='text-muted-foreground mb-4'>
+        Renders Mermaid diagrams with optional captions and proper styling for light/dark themes.
+      </p>
+      <Diagram 
+        code={diagramCode}
+        caption='Example architecture diagram showing control plane and node agents'
+      />
+    </section>
+
+    <section class='mb-12'>
+      <h2 class='text-2xl font-semibold mb-4'>2. CodeBlock Component</h2>
+      <p class='text-muted-foreground mb-4'>
+        Enhanced code blocks with syntax highlighting, copy functionality, and optional line numbers.
+      </p>
+      
+      <h3 class='text-xl font-medium mb-3'>Basic Code Block</h3>
+      <CodeBlock 
+        code={sampleCode}
+        lang='typescript'
+      />
+
+      <h3 class='text-xl font-medium mb-3 mt-6'>With Title</h3>
+      <CodeBlock 
+        code={sampleCode}
+        lang='typescript'
+        title='greet.ts'
+      />
+
+      <h3 class='text-xl font-medium mb-3 mt-6'>With Line Numbers</h3>
+      <CodeBlock 
+        code={sampleCode}
+        lang='typescript'
+        title='greet.ts'
+        showLineNumbers={true}
+      />
+    </section>
+
+    <section class='mb-12'>
+      <h2 class='text-2xl font-semibold mb-4'>3. APIEndpoint Component</h2>
+      <p class='text-muted-foreground mb-4'>
+        Displays API endpoint documentation with method badges, paths, and authentication indicators.
+      </p>
+
+      <APIEndpoint
+        method='GET'
+        path='/v1/apps'
+        description='Retrieve a list of all applications in the current organization.'
+        auth={true}
+      >
+        <div class='space-y-4'>
+          <div>
+            <h4 class='font-semibold mb-2'>Query Parameters</h4>
+            <ul class='list-disc list-inside text-sm text-muted-foreground space-y-1'>
+              <li><code>page</code> (optional) - Page number for pagination</li>
+              <li><code>limit</code> (optional) - Number of items per page</li>
+            </ul>
+          </div>
+          <div>
+            <h4 class='font-semibold mb-2'>Response</h4>
+            <p class='text-sm text-muted-foreground'>Returns an array of application objects.</p>
+          </div>
+        </div>
+      </APIEndpoint>
+
+      <APIEndpoint
+        method='POST'
+        path='/v1/apps'
+        description='Create a new application in the current organization.'
+        auth={true}
+      >
+        <div class='space-y-4'>
+          <div>
+            <h4 class='font-semibold mb-2'>Request Body</h4>
+            <ul class='list-disc list-inside text-sm text-muted-foreground space-y-1'>
+              <li><code>name</code> (required) - Application name</li>
+              <li><code>description</code> (optional) - Application description</li>
+            </ul>
+          </div>
+        </div>
+      </APIEndpoint>
+
+      <APIEndpoint
+        method='DELETE'
+        path='/v1/apps/{appID}'
+        description='Delete an application and all its associated services.'
+        auth={true}
+      >
+        <div class='space-y-4'>
+          <div>
+            <h4 class='font-semibold mb-2'>Path Parameters</h4>
+            <ul class='list-disc list-inside text-sm text-muted-foreground space-y-1'>
+              <li><code>appID</code> (required) - Unique application identifier</li>
+            </ul>
+          </div>
+        </div>
+      </APIEndpoint>
+    </section>
+
+    <section class='mb-12'>
+      <h2 class='text-2xl font-semibold mb-4'>4. FeatureCard Component</h2>
+      <p class='text-muted-foreground mb-4'>
+        Card component for highlighting features with icons, titles, and descriptions.
+      </p>
+      
+      <div class='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
+        <FeatureCard
+          icon='🚀'
+          title='Fast Builds'
+          description='Nix-powered reproducible builds with binary caching for lightning-fast deployments.'
+        />
+        <FeatureCard
+          icon='🔒'
+          title='Secure by Default'
+          description='Built-in secrets management with SOPS encryption and age key support.'
+        />
+        <FeatureCard
+          icon='📦'
+          title='Multi-Strategy'
+          description='Support for Nix flakes, Dockerfiles, and auto-detection for popular languages.'
+        />
+        <FeatureCard
+          icon='🌐'
+          title='Distributed'
+          description='Deploy across multiple nodes with intelligent scheduling and cache locality.'
+        />
+        <FeatureCard
+          icon='⚡'
+          title='Real-time Updates'
+          description='gRPC bidirectional streaming for instant deployment status and logs.'
+        />
+        <FeatureCard
+          icon='🎯'
+          title='Multi-tenant'
+          description='Organization-based isolation with role-based access control.'
+        />
+      </div>
+    </section>
+
+    <div class='mt-12 p-6 bg-muted rounded-lg'>
+      <p class='text-sm text-muted-foreground'>
+        <strong>Note:</strong> This demo page showcases all reusable components created for the Narvana documentation website.
+        Each component is designed to be responsive, accessible, and support both light and dark themes.
+      </p>
+    </div>
+  </div>
+</BaseLayout>
+

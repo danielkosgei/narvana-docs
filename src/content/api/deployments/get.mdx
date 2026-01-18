@@ -1,0 +1,60 @@
+---
+title: 'Get Deployment'
+description: 'Retrieve details of a specific deployment'
+endpoint: '/v1/deployments/\{deploymentID\}'
+method: 'GET'
+auth: true
+order: 5
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/deployments/\{deploymentID\}"
+  description="Retrieve detailed information about a specific deployment including logs and status."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `deploymentID` | string | Unique deployment identifier |
+
+## Response (200 OK)
+
+```json
+{
+  "id": "dep_xyz123",
+  "appID": "app_abc123",
+  "serviceName": "web",
+  "status": "success",
+  "gitCommit": "abc123def456",
+  "gitBranch": "main",
+  "buildID": "build_789",
+  "nodeID": "node_001",
+  "createdAt": "2024-01-17T10:00:00Z",
+  "startedAt": "2024-01-17T10:01:00Z",
+  "completedAt": "2024-01-17T10:05:00Z",
+  "logs": [
+    {
+      "timestamp": "2024-01-17T10:01:00Z",
+      "message": "Starting build..."
+    },
+    {
+      "timestamp": "2024-01-17T10:05:00Z",
+      "message": "Deployment successful"
+    }
+  ]
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/deployments/dep_xyz123
+```
+

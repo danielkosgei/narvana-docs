@@ -1,0 +1,128 @@
+---
+import { Button } from 'astro-pure/user'
+---
+
+<section class='animate mb-16' id='quick-start' aria-labelledby='quick-start-heading'>
+  <div class='mb-12 text-center'>
+    <h2 id='quick-start-heading' class='text-3xl font-bold sm:text-4xl mb-3'>Quick Start</h2>
+    <p class='text-muted-foreground text-lg'>Get up and running in minutes</p>
+  </div>
+
+  <div class='mx-auto max-w-3xl'>
+    <div class='rounded-lg border bg-card p-8 shadow-sm'>
+      <div class='space-y-6'>
+        <div>
+          <h3 class='text-lg font-semibold mb-3'>Installation</h3>
+          <div class='relative group'>
+            <pre class='overflow-x-auto rounded-md bg-slate-900 dark:bg-slate-950 p-4 text-sm'><code class='font-mono text-slate-100'>curl -fsSL https://raw.githubusercontent.com/narvanalabs/control-plane/main/scripts/install.sh | bash</code></pre>
+            <button
+              class='copy-button absolute right-2 top-2 rounded-md bg-slate-800/90 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-slate-200 opacity-0 group-hover:opacity-100 transition-opacity border border-slate-600 hover:bg-slate-700'
+              data-code='curl -fsSL https://raw.githubusercontent.com/narvanalabs/control-plane/main/scripts/install.sh | bash'
+              aria-label='Copy installation command'
+            >
+              Copy
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <h3 class='text-lg font-semibold mb-3'>Start the Control Plane</h3>
+          <div class='relative group'>
+            <pre class='overflow-x-auto rounded-md bg-slate-900 dark:bg-slate-950 p-4 text-sm'><code class='font-mono text-slate-100'>narvana-control-plane serve</code></pre>
+            <button
+              class='copy-button absolute right-2 top-2 rounded-md bg-slate-800/90 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-slate-200 opacity-0 group-hover:opacity-100 transition-opacity border border-slate-600 hover:bg-slate-700'
+              data-code='narvana-control-plane serve'
+              aria-label='Copy start command'
+            >
+              Copy
+            </button>
+          </div>
+          <p class='mt-3 text-sm text-muted-foreground'>
+            The control plane will start on <code class='rounded bg-muted px-1.5 py-0.5 text-xs'>http://localhost:8080</code></p>
+        </div>
+
+        <div>
+          <h3 class='text-lg font-semibold mb-3'>Deploy Your First Application</h3>
+          <div class='relative group'>
+            <pre class='overflow-x-auto rounded-md bg-slate-900 dark:bg-slate-950 p-4 text-sm'><code class='font-mono text-slate-100'># Create an application
+narvana app create my-app
+
+# Create a service
+narvana service create my-app my-service \\
+  --repo https://github.com/example/app \\
+  --strategy auto-node
+
+# Deploy
+narvana deploy my-app</code></pre>
+            <button
+              class='copy-button absolute right-2 top-2 rounded-md bg-slate-800/90 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-slate-200 opacity-0 group-hover:opacity-100 transition-opacity border border-slate-600 hover:bg-slate-700'
+              data-code='# Create an application
+narvana app create my-app
+
+# Create a service
+narvana service create my-app my-service \
+  --repo https://github.com/example/app \
+  --strategy auto-node
+
+# Deploy
+narvana deploy my-app'
+              aria-label='Copy deployment commands'
+            >
+              Copy
+            </button>
+          </div>
+          <p class='mt-3 text-sm text-muted-foreground'>
+            Your application will be built with Nix and deployed to available nodes.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Next Steps -->
+    <nav class='mt-8 text-center' aria-label='Next steps'>
+      <p class='mb-4 text-muted-foreground'>Ready to learn more?</p>
+      <div class='flex flex-col sm:flex-row gap-4 justify-center'>
+        <Button 
+          title='Read the Documentation' 
+          href='/docs/getting-started/introduction'
+          variant='ahead'
+        >
+          Read the Documentation
+        </Button>
+        <Button 
+          title='View API Reference' 
+          href='/api'
+          variant='ahead'
+        >
+          View API Reference
+        </Button>
+      </div>
+    </nav>
+  </div>
+</section>
+
+<script>
+  // Add copy functionality to all copy buttons
+  document.addEventListener('DOMContentLoaded', () => {
+    const copyButtons = document.querySelectorAll('.copy-button')
+    
+    copyButtons.forEach((button) => {
+      button.addEventListener('click', async () => {
+        const code = button.getAttribute('data-code')
+        if (code) {
+          try {
+            await navigator.clipboard.writeText(code)
+            const originalText = button.textContent
+            button.textContent = 'Copied!'
+            button.classList.remove('opacity-0')
+            setTimeout(() => {
+              button.textContent = originalText
+            }, 2000)
+          } catch (err) {
+            console.error('Failed to copy:', err)
+          }
+        }
+      })
+    })
+  })
+</script>

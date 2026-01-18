@@ -1,0 +1,764 @@
+---
+title: 'Testing Guide'
+description: 'Learn about the testing strategy, test organization, and how to write effective tests in Narvana'
+category: 'developer-guide'
+order: 5
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## Testing Philosophy
+
+Narvana uses a dual testing approach that combines unit tests and property-based tests to ensure correctness and reliability:
+
+**Unit Tests**: Verify specific examples, edge cases, and integration points
+**Property-Based Tests**: Verify universal properties hold across all inputs
+
+Both types of tests are complementary and necessary for comprehensive coverage.
+
+## Testing Strategy
+
+### Dual Testing Approach
+
+<Diagram code={`
+graph TB
+    Code[Production Code]
+    
+    subgraph "Unit Tests"
+        Examples[Specific Examples]
+        EdgeCases[Edge Cases]
+        Integration[Integration Points]
+    end
+    
+    subgraph "Property-Based Tests"
+        Properties[Universal Properties]
+        Generators[Random Input Generation]
+        Shrinking[Minimal Failing Examples]
+    end
+    
+    Code --> Examples
+    Code --> EdgeCases
+    Code --> Integration
+    Code --> Properties
+    
+    Properties --> Generators
+    Generators --> Shrinking
+    
+    Examples --> Coverage[Test Coverage]
+    EdgeCases --> Coverage
+    Integration --> Coverage
+    Properties --> Coverage
+    
+    Coverage --> Confidence[High Confidence]
+    
+    style Code fill:#4f46e5
+    style Examples fill:#7c3aed
+    style Properties fill:#059669
+    style Coverage fill:#db2777
+    style Confidence fill:#ea580c
+`} caption="Dual Testing Strategy" />
+
+### When to Use Each Type
+
+**Unit Tests**:
+- Testing specific examples that demonstrate correct behavior
+- Testing edge cases (empty inputs, boundary values, nil checks)
+- Testing error conditions and error messages
+- Testing integration between components
+- Testing HTTP handlers and API endpoints
+
+**Property-Based Tests**:
+- Testing universal properties that should hold for all inputs
+- Testing invariants that must be preserved
+- Testing round-trip properties (serialize/deserialize)
+- Testing mathematical properties (commutativity, associativity)
+- Testing state machine transitions
+
+## Property-Based Testing
+
+### Framework
+
+Narvana uses [gopter](https://github.com/leanovate/gopter) for property-based testing in Go.
+
+**Installation**:
+```bash
+go get github.com/leanovate/gopter
+```
+
+### Writing Property Tests
+
+#### Basic Structure
+
+```go
+package scheduler
+
+import (
+    "testing"
+    "github.com/leanovate/gopter"
+    "github.com/leanovate/gopter/gen"
+    "github.com/leanovate/gopter/prop"
+)
+
+// **Feature: control-plane, Property 1: Scheduler health filtering**
+// For any scheduling decision, the selected node must have sent a heartbeat 
+// within the health threshold.
+// **Validates: Requirements 4.1**
+func TestSchedulerHealthFiltering(t *testing.T) {
+    parameters := gopter.DefaultTestParameters()
+    parameters.MinSuccessfulTests = 100
+    properties := gopter.NewProperties(parameters)
+
+    healthThreshold := 30 * time.Second
+
+    properties.Property("selected node must have recent heartbeat", prop.ForAll(
+        func(deployment *models.Deployment, nodes []*models.Node) bool {
+            // Test logic here
+            scheduler := NewScheduler(nil, nil, cfg, nil)
+            filtered := scheduler.filterHealthy(nodes)
+            
+            // Verify property holds
+            threshold := time.Now().Add(-healthThreshold)
+            for _, node := range filtered {
+                if node.LastHeartbeat.Before(threshold) {
+                    return false // Property violated
+                }
+            }
+            
+            return true // Property holds
+        },
+        genDeployment(),
+        gen.SliceOfN(10, genNode()),
+    ))
+
+    properties.TestingRun(t)
+}
+```
+
+#### Key Components
+
+**1. Test Parameters**:
+```go
+parameters := gopter.DefaultTestParameters()
+parameters.MinSuccessfulTests = 100  // Run 100 iterations
+parameters.MaxSize = 100              // Max size for generated data
+```
+
+**2. Property Definition**:
+```go
+properties.Property("property description", prop.ForAll(
+    func(input1 Type1, input2 Type2) bool {
+        // Test logic
+        return propertyHolds
+    },
+    generator1(),
+    generator2(),
+))
+```
+
+**3. Generators**:
+```go
+// Generate random integers
+gen.IntRange(0, 100)
+
+// Generate random strings
+gen.AlphaString()
+
+// Generate random slices
+gen.SliceOfN(10, gen.Int())
+
+// Generate custom types
+genNode()
+```
+
+### Custom Generators
+
+#### Simple Generator
+
+```go
+// Generate a random ResourceSpec
+func genResourceSpec() gopter.Gen {
+    return gopter.CombineGens(
+        gen.OneConstOf("0.25", "0.5", "1", "2", "4"),
+        gen.OneConstOf("256Mi", "512Mi", "1Gi", "2Gi", "4Gi"),
+    ).Map(func(vals []interface{}) *models.ResourceSpec {
+        return &models.ResourceSpec{
+            CPU:    vals[0].(string),
+            Memory: vals[1].(string),
+        }
+    })
+}
+```
+
+#### Complex Generator
+
+```go
+// Generate a random Node with constraints
+func genNode(healthy bool, recentHeartbeat bool) gopter.Gen {
+    return gopter.CombineGens(
+        gen.Identifier(),
+        gen.AlphaString().SuchThat(func(s string) bool { 
+            return len(s) > 0 
+        }),
+        gen.IntRange(1024, 65535),
+        genNodeResources(),
+    ).Map(func(vals []interface{}) *models.Node {
+        var lastHeartbeat time.Time
+        if recentHeartbeat {
+            lastHeartbeat = time.Now().Add(-15 * time.Second)
+        } else {
+            lastHeartbeat = time.Now().Add(-60 * time.Second)
+        }
+
+        return &models.Node{
+            ID:            vals[0].(string),
+            Hostname:      vals[1].(string),
+            GRPCPort:      vals[2].(int),
+            Healthy:       healthy,
+            Resources:     vals[3].(*models.NodeResources),
+            LastHeartbeat: lastHeartbeat,
+        }
+    })
+}
+```
+
+### Common Property Patterns
+
+#### 1. Invariants
+
+Properties that remain constant despite changes:
+
+```go
+// **Feature: control-plane, Property 2: Resource filtering preserves capacity**
+// For any node filtering operation, filtered nodes must have sufficient resources.
+func TestResourceFilteringPreservesCapacity(t *testing.T) {
+    properties.Property("filtered nodes have sufficient capacity", prop.ForAll(
+        func(resources *models.ResourceSpec, nodes []*models.Node) bool {
+            scheduler := NewScheduler(nil, nil, cfg, nil)
+            requirements := GetResourceRequirements(resources)
+            
+            capable := scheduler.filterByCapacity(nodes, resources)
+            
+            // Invariant: All capable nodes have sufficient resources
+            for _, node := range capable {
+                if node.Resources.CPUAvailable < requirements.CPU {
+                    return false
+                }
+                if node.Resources.MemoryAvailable < requirements.Memory {
+                    return false
+                }
+            }
+            
+            return true
+        },
+        genResourceSpec(),
+        gen.SliceOfN(10, genNode(true, true)),
+    ))
+}
+```
+
+#### 2. Round-Trip Properties
+
+Operations that should return to the original value:
+
+```go
+// **Feature: control-plane, Property 3: Secret encryption round-trip**
+// For any secret, encrypting then decrypting should return the original value.
+func TestSecretEncryptionRoundTrip(t *testing.T) {
+    properties.Property("encrypt then decrypt returns original", prop.ForAll(
+        func(plaintext string) bool {
+            sops := NewSOPSManager(publicKey, privateKey)
+            
+            encrypted, err := sops.Encrypt(plaintext)
+            if err != nil {
+                return false
+            }
+            
+            decrypted, err := sops.Decrypt(encrypted)
+            if err != nil {
+                return false
+            }
+            
+            return decrypted == plaintext
+        },
+        gen.AlphaString(),
+    ))
+}
+```
+
+#### 3. Idempotence
+
+Operations where doing it twice equals doing it once:
+
+```go
+// **Feature: control-plane, Property 4: Node registration idempotence**
+// For any node, registering twice should result in the same state as registering once.
+func TestNodeRegistrationIdempotence(t *testing.T) {
+    properties.Property("double registration equals single registration", prop.ForAll(
+        func(node *models.Node) bool {
+            store := setupTestStore()
+            
+            // Register once
+            err1 := store.Nodes().Register(ctx, node)
+            node1, _ := store.Nodes().Get(ctx, node.ID)
+            
+            // Register again
+            err2 := store.Nodes().Register(ctx, node)
+            node2, _ := store.Nodes().Get(ctx, node.ID)
+            
+            // Should have same result
+            return err1 == err2 && 
+                   node1.ID == node2.ID &&
+                   node1.Hostname == node2.Hostname
+        },
+        genNode(true, true),
+    ))
+}
+```
+
+#### 4. Metamorphic Properties
+
+Relationships that must hold between components:
+
+```go
+// **Feature: control-plane, Property 5: Filtered list is subset**
+// For any filtering operation, the result must be a subset of the input.
+func TestFilteredListIsSubset(t *testing.T) {
+    properties.Property("filtered nodes are subset of all nodes", prop.ForAll(
+        func(nodes []*models.Node) bool {
+            scheduler := NewScheduler(nil, nil, cfg, nil)
+            filtered := scheduler.filterHealthy(nodes)
+            
+            // Metamorphic property: len(filtered) <= len(nodes)
+            if len(filtered) > len(nodes) {
+                return false
+            }
+            
+            // All filtered nodes must be in original list
+            for _, fn := range filtered {
+                found := false
+                for _, n := range nodes {
+                    if fn.ID == n.ID {
+                        found = true
+                        break
+                    }
+                }
+                if !found {
+                    return false
+                }
+            }
+            
+            return true
+        },
+        gen.SliceOfN(10, genNode(true, true)),
+    ))
+}
+```
+
+#### 5. Error Conditions
+
+Testing that invalid inputs are properly rejected:
+
+```go
+// **Feature: control-plane, Property 6: Invalid resource specs are rejected**
+// For any invalid resource specification, validation should fail.
+func TestInvalidResourceSpecsRejected(t *testing.T) {
+    properties.Property("invalid specs are rejected", prop.ForAll(
+        func(cpu string, memory string) bool {
+            spec := &models.ResourceSpec{
+                CPU:    cpu,
+                Memory: memory,
+            }
+            
+            err := ValidateResourceSpec(spec)
+            
+            // Should reject invalid formats
+            if !isValidCPU(cpu) || !isValidMemory(memory) {
+                return err != nil
+            }
+            
+            return true
+        },
+        gen.AlphaString(), // Random strings (likely invalid)
+        gen.AlphaString(),
+    ))
+}
+```
+
+### Shrinking
+
+When a property test fails, gopter automatically shrinks the failing input to find the minimal example:
+
+```go
+// Original failing input:
+// nodes = [Node{ID: "abc123xyz", CPU: 4.5, Memory: 8192}, ...]
+
+// Shrunk to minimal failing case:
+// nodes = [Node{ID: "a", CPU: 0, Memory: 0}]
+```
+
+This makes debugging much easier by isolating the exact condition that causes failure.
+
+## Unit Testing
+
+### Test Organization
+
+**File Naming**:
+- Unit tests: `*_test.go`
+- Property tests: `*_property_test.go`
+- Integration tests: `*_integration_test.go`
+
+**Package Structure**:
+```
+internal/scheduler/
+├── scheduler.go
+├── scheduler_test.go           # Unit tests
+├── scheduler_property_test.go  # Property-based tests
+├── placement.go
+├── placement_test.go
+└── placement_property_test.go
+```
+
+### Writing Unit Tests
+
+#### Basic Test
+
+```go
+package scheduler
+
+import (
+    "testing"
+    "github.com/stretchr/testify/assert"
+    "github.com/stretchr/testify/require"
+)
+
+func TestCalculateCapacityScore(t *testing.T) {
+    node := &models.Node{
+        Resources: &models.NodeResources{
+            CPUAvailable:    2.0,
+            CPUTotal:        4.0,
+            MemoryAvailable: 2 << 30, // 2GB
+            MemoryTotal:     4 << 30, // 4GB
+        },
+    }
+    
+    score := CalculateCapacityScore(node)
+    
+    // Score should be between 0 and 1
+    assert.GreaterOrEqual(t, score, 0.0)
+    assert.LessOrEqual(t, score, 1.0)
+    
+    // Score should reflect 50% utilization
+    assert.InDelta(t, 0.5, score, 0.1)
+}
+```
+
+#### Table-Driven Tests
+
+```go
+func TestGetResourceRequirements(t *testing.T) {
+    tests := []struct {
+        name     string
+        spec     *models.ResourceSpec
+        wantCPU  float64
+        wantMem  int64
+    }{
+        {
+            name:    "nano tier",
+            spec:    &models.ResourceSpec{CPU: "0.25", Memory: "256Mi"},
+            wantCPU: 0.25,
+            wantMem: 256 << 20,
+        },
+        {
+            name:    "small tier",
+            spec:    &models.ResourceSpec{CPU: "0.5", Memory: "512Mi"},
+            wantCPU: 0.5,
+            wantMem: 512 << 20,
+        },
+        {
+            name:    "medium tier",
+            spec:    &models.ResourceSpec{CPU: "1", Memory: "1Gi"},
+            wantCPU: 1.0,
+            wantMem: 1 << 30,
+        },
+    }
+    
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            req := GetResourceRequirements(tt.spec)
+            assert.Equal(t, tt.wantCPU, req.CPU)
+            assert.Equal(t, tt.wantMem, req.Memory)
+        })
+    }
+}
+```
+
+#### Testing Errors
+
+```go
+func TestScheduleDeployment_NoHealthyNodes(t *testing.T) {
+    store := setupTestStore()
+    scheduler := NewScheduler(store, nil, cfg, nil)
+    
+    deployment := &models.Deployment{
+        ID:    "test-deploy",
+        AppID: "test-app",
+    }
+    
+    err := scheduler.ScheduleDeployment(context.Background(), deployment)
+    
+    require.Error(t, err)
+    assert.Contains(t, err.Error(), "no healthy nodes available")
+}
+```
+
+#### Testing with Mocks
+
+```go
+type mockGRPCAgent struct {
+    deployCallCount int
+    lastDeployment  *models.Deployment
+}
+
+func (m *mockGRPCAgent) Deploy(ctx context.Context, d *models.Deployment) error {
+    m.deployCallCount++
+    m.lastDeployment = d
+    return nil
+}
+
+func TestScheduler_CallsGRPCAgent(t *testing.T) {
+    store := setupTestStore()
+    agent := &mockGRPCAgent{}
+    scheduler := NewScheduler(store, agent, cfg, nil)
+    
+    deployment := &models.Deployment{ID: "test"}
+    
+    err := scheduler.ScheduleDeployment(context.Background(), deployment)
+    
+    require.NoError(t, err)
+    assert.Equal(t, 1, agent.deployCallCount)
+    assert.Equal(t, "test", agent.lastDeployment.ID)
+}
+```
+
+## Running Tests
+
+### All Tests
+
+```bash
+# Control plane
+cd control-plane
+make test
+
+# Node agent
+cd node-agent
+make test
+```
+
+### Unit Tests Only
+
+```bash
+# Exclude property tests
+go test -run '^Test[^P]' ./...
+
+# Or use make target
+make test-unit
+```
+
+### Property-Based Tests Only
+
+```bash
+# Run only property tests
+go test -run 'Property' ./...
+
+# Or use make target
+make test-property
+```
+
+### Specific Package
+
+```bash
+# Test specific package
+go test ./internal/scheduler/
+
+# With verbose output
+go test -v ./internal/scheduler/
+
+# With coverage
+go test -cover ./internal/scheduler/
+```
+
+### Specific Test
+
+```bash
+# Run specific test
+go test -run TestSchedulerHealthFiltering ./internal/scheduler/
+
+# Run with verbose output
+go test -v -run TestSchedulerHealthFiltering ./internal/scheduler/
+```
+
+### With Coverage
+
+```bash
+# Generate coverage report
+go test -coverprofile=coverage.out ./...
+
+# View coverage in browser
+go tool cover -html=coverage.out
+
+# Show coverage by function
+go tool cover -func=coverage.out
+```
+
+## Test Helpers
+
+### Setup and Teardown
+
+```go
+func setupTestStore(t *testing.T) *store.Store {
+    db := setupTestDB(t)
+    
+    t.Cleanup(func() {
+        db.Close()
+    })
+    
+    return store.New(db)
+}
+
+func setupTestDB(t *testing.T) *sql.DB {
+    db, err := sql.Open("postgres", testDatabaseURL)
+    require.NoError(t, err)
+    
+    // Run migrations
+    runMigrations(t, db)
+    
+    return db
+}
+```
+
+### Test Fixtures
+
+```go
+func createTestNode(t *testing.T, store *store.Store) *models.Node {
+    node := &models.Node{
+        ID:       "test-node-" + randomString(),
+        Hostname: "test-host",
+        Address:  "192.168.1.1",
+        GRPCPort: 9090,
+        Healthy:  true,
+    }
+    
+    err := store.Nodes().Register(context.Background(), node)
+    require.NoError(t, err)
+    
+    return node
+}
+```
+
+## Best Practices
+
+### Property Test Guidelines
+
+1. **Run at least 100 iterations**:
+   ```go
+   parameters.MinSuccessfulTests = 100
+   ```
+
+2. **Use descriptive property names**:
+   ```go
+   properties.Property("selected node must have recent heartbeat", ...)
+   ```
+
+3. **Add requirement annotations**:
+   ```go
+   // **Feature: control-plane, Property 1: Description**
+   // **Validates: Requirements 4.1**
+   ```
+
+4. **Handle edge cases in generators**:
+   ```go
+   gen.AlphaString().SuchThat(func(s string) bool { 
+       return len(s) > 0 
+   })
+   ```
+
+5. **Skip invalid inputs**:
+   ```go
+   if len(nodes) == 0 {
+       return true // Skip this test case
+   }
+   ```
+
+### Unit Test Guidelines
+
+1. **Test one thing per test**:
+   - Each test should verify a single behavior
+   - Use table-driven tests for multiple cases
+
+2. **Use descriptive test names**:
+   ```go
+   func TestScheduler_SelectsNodeWithHighestCapacity(t *testing.T)
+   ```
+
+3. **Arrange-Act-Assert pattern**:
+   ```go
+   // Arrange
+   node := createTestNode()
+   
+   // Act
+   score := CalculateScore(node)
+   
+   // Assert
+   assert.Greater(t, score, 0.0)
+   ```
+
+4. **Use require for critical assertions**:
+   ```go
+   require.NoError(t, err) // Stop test if error
+   assert.Equal(t, expected, actual) // Continue test
+   ```
+
+5. **Clean up resources**:
+   ```go
+   t.Cleanup(func() {
+       db.Close()
+   })
+   ```
+
+## Continuous Integration
+
+### GitHub Actions
+
+```yaml
+name: Tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.24'
+      
+      - name: Run tests
+        run: make test
+      
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage.out
+```
+
+## Next Steps
+
+- [gRPC Protocol](/docs/developer-guide/grpc-protocol) - Understand node communication
+- [Scheduler Design](/docs/developer-guide/scheduler-design) - Learn about scheduling
+- [Build Workers](/docs/developer-guide/build-workers) - Understand build system
+- [Contributing](/docs/developer-guide/contributing) - Start contributing

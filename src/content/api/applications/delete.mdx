@@ -1,0 +1,168 @@
+---
+title: 'Delete Application'
+description: 'Delete an application and all its services'
+endpoint: '/v1/apps/\{appID\}'
+method: 'DELETE'
+auth: true
+order: 5
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="DELETE"
+  path="/v1/apps/\{appID\}"
+  description="Permanently delete an application and all its associated services, deployments, and data. This action cannot be undone."
+  auth={true}
+/>
+
+## Overview
+
+Deletes an application and all its associated resources including services, deployments, and configuration. This is a destructive operation that cannot be reversed.
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+
+## Response
+
+### Success Response (204 No Content)
+
+No response body. The application and all associated resources have been deleted.
+
+## Error Responses
+
+### 404 Not Found
+
+```json
+{
+  "error": {
+    "code": "APP_NOT_FOUND",
+    "message": "Application not found"
+  }
+}
+```
+
+### 409 Conflict
+
+```json
+{
+  "error": {
+    "code": "APP_HAS_RUNNING_SERVICES",
+    "message": "Cannot delete application with running services. Stop all services first."
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -X DELETE http://localhost:8080/api/v1/apps/app_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### JavaScript
+
+```javascript
+const token = localStorage.getItem('authToken');
+const appID = 'app_abc123';
+
+const response = await fetch(`http://localhost:8080/api/v1/apps/$\{appID\}`, {
+  method: 'DELETE',
+  headers: {
+    'Authorization': `Bearer ${token}`
+  }
+});
+
+if (response.status === 204) {
+  console.log('Application deleted successfully');
+}
+```
+
+### Python
+
+```python
+import requests
+
+headers = {'Authorization': f'Bearer {token}'}
+app_id = 'app_abc123'
+
+response = requests.delete(
+    f'http://localhost:8080/api/v1/apps/{app_id}',
+    headers=headers
+)
+
+if response.status_code == 204:
+    print('Application deleted successfully')
+```
+
+## Safe Deletion Pattern
+
+```javascript
+async function safeDeleteApplication(appID) {
+  const token = localStorage.getItem('authToken');
+  
+  // Step 1: Get application details
+  const appResponse = await fetch(`http://localhost:8080/api/v1/apps/$\{appID\}`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  const app = await appResponse.json();
+  
+  // Step 2: Confirm with user
+  const confirmed = confirm(
+    `Are you sure you want to delete "${app.name}"? ` +
+    `This will delete ${app.services?.length || 0} services and cannot be undone.`
+  );
+  
+  if (!confirmed) {
+    return false;
+  }
+  
+  // Step 3: Delete application
+  const deleteResponse = await fetch(`http://localhost:8080/api/v1/apps/$\{appID\}`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  
+  if (deleteResponse.status === 204) {
+    console.log('Application deleted successfully');
+    return true;
+  } else {
+    const error = await deleteResponse.json();
+    console.error('Delete failed:', error.error.message);
+    return false;
+  }
+}
+```
+
+## Important Notes
+
+- **This operation is irreversible** - all data will be permanently deleted
+- All services within the application will be stopped and deleted
+- All deployment history will be removed
+- All configuration and secrets will be deleted
+- Consider backing up important data before deletion
+- Some implementations may require services to be stopped before deletion
+
+## What Gets Deleted
+
+When you delete an application, the following resources are removed:
+- The application record
+- All services within the application
+- All deployment records
+- All build artifacts
+- All configuration and environment variables
+- All secrets associated with the application
+- All logs and metrics (depending on retention policy)
+
+## Related Endpoints
+
+- [GET /v1/apps/\{appID\}](/api/applications/get) - Get application details before deletion
+- [GET /v1/apps/\{appID\}/services](/api/services/list) - List services that will be deleted
+- [POST /v1/apps](/api/applications/create) - Create a new application
+

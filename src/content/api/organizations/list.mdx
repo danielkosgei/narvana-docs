@@ -1,0 +1,44 @@
+---
+title: 'List Organizations'
+description: 'Retrieve a list of all organizations'
+endpoint: '/v1/orgs'
+method: 'GET'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/orgs"
+  description="Retrieve a list of all organizations the authenticated user has access to."
+  auth={true}
+/>
+
+## Response (200 OK)
+
+```json
+{
+  "data": [
+    {
+      "id": "org_xyz789",
+      "name": "My Organization",
+      "slug": "my-org",
+      "memberCount": 5,
+      "appCount": 12,
+      "createdAt": "2024-01-10T08:00:00Z",
+      "updatedAt": "2024-01-17T10:00:00Z"
+    }
+  ]
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/orgs
+```
+

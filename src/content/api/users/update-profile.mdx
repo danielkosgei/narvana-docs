@@ -1,0 +1,92 @@
+---
+title: 'Update User Profile'
+description: 'Update the authenticated user profile'
+endpoint: '/v1/user/profile'
+method: 'PATCH'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="PATCH"
+  path="/v1/user/profile"
+  description="Update the profile information for the currently authenticated user."
+  auth={true}
+/>
+
+## Request Body
+
+```json
+{
+  "name": "John Smith",
+  "email": "john.smith@example.com"
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | No | User display name |
+| `email` | string | No | User email address (must be unique) |
+
+## Response (200 OK)
+
+```json
+{
+  "id": "usr_def456",
+  "email": "john.smith@example.com",
+  "name": "John Smith",
+  "role": "user",
+  "organizationID": "org_xyz789",
+  "updatedAt": "2024-01-17T10:30:00Z"
+}
+```
+
+## Error Responses
+
+### 409 Conflict - Email Already Exists
+
+```json
+{
+  "error": {
+    "code": "EMAIL_EXISTS",
+    "message": "An account with this email address already exists"
+  }
+}
+```
+
+## Example Usage
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/user/profile \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "John Smith"
+  }'
+```
+
+### JavaScript
+
+```javascript
+const token = localStorage.getItem('authToken');
+
+const response = await fetch('http://localhost:8080/api/v1/user/profile', {
+  method: 'PATCH',
+  headers: {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'John Smith'
+  })
+});
+
+const profile = await response.json();
+console.log('Profile updated:', profile.name);
+```
+

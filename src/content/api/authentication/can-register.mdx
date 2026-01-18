@@ -1,0 +1,214 @@
+---
+title: 'Check Registration Availability'
+description: 'Check if user registration is currently allowed'
+endpoint: '/auth/can-register'
+method: 'GET'
+auth: false
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/auth/can-register"
+  description="Check whether new user registration is currently allowed in the system. Registration availability depends on system configuration and initialization status."
+  auth={false}
+/>
+
+## Overview
+
+This endpoint allows clients to check if user registration is currently enabled. This is useful for:
+- Determining whether to show registration forms in UI
+- Checking system initialization status
+- Validating registration workflows before attempting registration
+
+## Request
+
+No request body or parameters required.
+
+```bash
+GET /auth/can-register
+```
+
+## Response
+
+### Success Response (200 OK)
+
+```json
+{
+  "canRegister": true,
+  "reason": "REGISTRATION_OPEN"
+}
+```
+
+### Response Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `canRegister` | boolean | Whether registration is currently allowed |
+| `reason` | string | Reason code explaining the registration status |
+
+### Reason Codes
+
+| Code | Description |
+|------|-------------|
+| `REGISTRATION_OPEN` | Registration is open and available |
+| `SYSTEM_NOT_INITIALIZED` | System needs initial setup via /auth/setup |
+| `REGISTRATION_DISABLED` | Registration has been disabled by administrators |
+| `INVITE_ONLY` | Registration requires an invitation code |
+
+## Example Responses
+
+### Registration Available
+
+```json
+{
+  "canRegister": true,
+  "reason": "REGISTRATION_OPEN"
+}
+```
+
+### System Not Initialized
+
+```json
+{
+  "canRegister": false,
+  "reason": "SYSTEM_NOT_INITIALIZED"
+}
+```
+
+### Registration Disabled
+
+```json
+{
+  "canRegister": false,
+  "reason": "REGISTRATION_DISABLED"
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl http://localhost:8080/api/auth/can-register
+```
+
+### JavaScript (fetch)
+
+```javascript
+const response = await fetch('http://localhost:8080/api/auth/can-register');
+const data = await response.json();
+
+if (data.canRegister) {
+  console.log('Registration is available');
+  // Show registration form
+} else {
+  console.log(`Registration unavailable: ${data.reason}`);
+  // Show appropriate message or redirect to setup
+}
+```
+
+### Python (requests)
+
+```python
+import requests
+
+response = requests.get('http://localhost:8080/api/auth/can-register')
+data = response.json()
+
+if data['canRegister']:
+    print('Registration is available')
+else:
+    print(f"Registration unavailable: {data['reason']}")
+```
+
+### React Component Example
+
+```jsx
+import { useEffect, useState } from 'react';
+
+function RegistrationCheck() {
+  const [canRegister, setCanRegister] = useState(null);
+  const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    fetch('http://localhost:8080/api/auth/can-register')
+      .then(res => res.json())
+      .then(data => {
+        setCanRegister(data.canRegister);
+        setReason(data.reason);
+      });
+  }, []);
+
+  if (canRegister === null) return <div>Loading...</div>;
+
+  if (!canRegister) {
+    return (
+      <div>
+        <p>Registration is currently unavailable.</p>
+        <p>Reason: {reason}</p>
+        {reason === 'SYSTEM_NOT_INITIALIZED' && (
+          <a href="/setup">Initialize System</a>
+        )}
+      </div>
+    );
+  }
+
+  return <RegistrationForm />;
+}
+```
+
+## Use Cases
+
+### 1. UI Conditional Rendering
+
+Check registration status before rendering registration forms:
+
+```javascript
+async function shouldShowRegistration() {
+  const response = await fetch('/api/auth/can-register');
+  const { canRegister } = await response.json();
+  return canRegister;
+}
+```
+
+### 2. System Health Check
+
+Include in system health checks to verify authentication system status:
+
+```javascript
+async function checkAuthSystem() {
+  const response = await fetch('/api/auth/can-register');
+  return response.ok;
+}
+```
+
+### 3. Setup Flow Detection
+
+Detect if system needs initial setup:
+
+```javascript
+async function needsSetup() {
+  const response = await fetch('/api/auth/can-register');
+  const { reason } = await response.json();
+  return reason === 'SYSTEM_NOT_INITIALIZED';
+}
+```
+
+## Notes
+
+- This endpoint does not require authentication
+- Response is always 200 OK with registration status
+- Check this endpoint before attempting registration to provide better UX
+- The `reason` field provides context for why registration may be unavailable
+- This endpoint is safe to call frequently (e.g., on page load)
+
+## Related Endpoints
+
+- [POST /auth/setup](/api/authentication/setup) - Initialize system (when SYSTEM_NOT_INITIALIZED)
+- [POST /auth/register](/api/authentication/register) - Register new user (when canRegister is true)
+- [POST /auth/login](/api/authentication/login) - Login existing users
+

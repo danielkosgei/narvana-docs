@@ -1,0 +1,55 @@
+---
+title: 'Update Organization'
+description: 'Update an existing organization'
+endpoint: '/v1/orgs/\{orgID\}'
+method: 'PATCH'
+auth: true
+order: 4
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="PATCH"
+  path="/v1/orgs/\{orgID\}"
+  description="Update organization details. Only organization owners can perform this action."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `orgID` | string | Unique organization identifier |
+
+## Request Body
+
+```json
+{
+  "name": "Updated Organization Name"
+}
+```
+
+## Response (200 OK)
+
+```json
+{
+  "id": "org_xyz789",
+  "name": "Updated Organization Name",
+  "slug": "my-org",
+  "updatedAt": "2024-01-17T10:30:00Z"
+}
+```
+
+## Example Usage
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/orgs/org_xyz789 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Updated Organization Name"
+  }'
+```
+

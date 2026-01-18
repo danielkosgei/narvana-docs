@@ -1,0 +1,668 @@
+---
+title: 'Build Strategies'
+description: 'Learn about all available build strategies in Narvana and when to use each one'
+category: 'user-guide'
+order: 4
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Overview
+
+Build strategies determine how Narvana builds your application into a deployable artifact. Narvana supports multiple strategies to accommodate different project types and workflows.
+
+## Available Strategies
+
+| Strategy | Best For | Auto-Detection |
+|----------|----------|----------------|
+| `flake` | Full Nix control | No |
+| `auto-go` | Go applications | Yes |
+| `auto-rust` | Rust applications | Yes |
+| `auto-node` | Node.js applications | Yes |
+| `auto-python` | Python applications | Yes |
+| `auto-database` | Database services | No |
+| `dockerfile` | Existing Docker builds | Yes |
+| `nixpacks` | Heroku-style builds | Yes |
+
+## Flake Strategy
+
+The `flake` strategy gives you complete control over the build process using Nix flakes.
+
+### When to Use
+
+- You need fine-grained control over dependencies
+- Your project has complex build requirements
+- You want to leverage advanced Nix features
+- You're already familiar with Nix
+
+### Requirements
+
+Your repository must contain a `flake.nix` file at the root (or in the specified `gitPath`).
+
+### Example
+
+```nix
+{
+  description = "My application";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+      in
+      {
+        packages.default = pkgs.buildGoModule {
+          pname = "my-app";
+          version = "1.0.0";
+          src = ./.;
+          vendorHash = "sha256-...";
+        };
+      }
+    );
+}
+```
+
+### Service Configuration
+
+```json
+{
+  "name": "api",
+  "buildStrategy": "flake",
+  "gitUrl": "https://github.com/username/my-app.git"
+}
+```
+
+<Aside type='tip'>
+The flake strategy is the most powerful but requires Nix knowledge. Start with auto-detection strategies if you're new to Nix.
+</Aside>
+
+## Auto-Go Strategy
+
+Automatically builds Go applications using the detected Go version and dependencies.
+
+### When to Use
+
+- Go applications with `go.mod` file
+- Standard Go project structure
+- No complex build requirements
+
+### Auto-Detection
+
+Narvana detects Go projects by looking for:
+- `go.mod` file in the repository root
+- `.go` files
+
+### What It Does
+
+1. Detects Go version from `go.mod`
+2. Downloads dependencies using `go mod download`
+3. Builds the application with `go build`
+4. Creates an optimized binary
+
+### Example Project Structure
+
+```
+my-go-app/
+├── go.mod
+├── go.sum
+├── main.go
+└── internal/
+    └── handlers/
+        └── api.go
+```
+
+### Service Configuration
+
+```json
+{
+  "name": "api",
+  "buildStrategy": "auto-go",
+  "gitUrl": "https://github.com/username/my-go-app.git",
+  "env": {
+    "PORT": "8080"
+  }
+}
+```
+
+### Build Customization
+
+You can customize the build with environment variables:
+
+```json
+{
+  "env": {
+    "GO_BUILD_FLAGS": "-ldflags='-s -w'",
+    "CGO_ENABLED": "0"
+  }
+}
+```
+
+<Aside type='note'>
+The auto-go strategy automatically handles Go modules and vendoring. No additional configuration needed.
+</Aside>
+
+## Auto-Rust Strategy
+
+Automatically builds Rust applications using Cargo.
+
+### When to Use
+
+- Rust applications with `Cargo.toml`
+- Standard Cargo project structure
+- No complex build requirements
+
+### Auto-Detection
+
+Narvana detects Rust projects by looking for:
+- `Cargo.toml` file in the repository root
+- `.rs` files
+
+### What It Does
+
+1. Detects Rust version from `rust-toolchain.toml` or uses stable
+2. Downloads dependencies using `cargo fetch`
+3. Builds the application with `cargo build --release`
+4. Creates an optimized binary
+
+### Example Project Structure
+
+```
+my-rust-app/
+├── Cargo.toml
+├── Cargo.lock
+├── src/
+│   ├── main.rs
+│   └── lib.rs
+└── rust-toolchain.toml (optional)
+```
+
+### Service Configuration
+
+```json
+{
+  "name": "api",
+  "buildStrategy": "auto-rust",
+  "gitUrl": "https://github.com/username/my-rust-app.git"
+}
+```
+
+### Build Customization
+
+```json
+{
+  "env": {
+    "CARGO_BUILD_FLAGS": "--features production",
+    "RUSTFLAGS": "-C target-cpu=native"
+  }
+}
+```
+
+## Auto-Node Strategy
+
+Automatically builds Node.js applications using npm, yarn, or pnpm.
+
+### When to Use
+
+- Node.js applications with `package.json`
+- React, Vue, Next.js, or other Node.js frameworks
+- Standard npm/yarn/pnpm workflows
+
+### Auto-Detection
+
+Narvana detects Node.js projects by looking for:
+- `package.json` file in the repository root
+
+### What It Does
+
+1. Detects Node.js version from `package.json` engines field or `.nvmrc`
+2. Detects package manager (npm, yarn, pnpm) from lock files
+3. Installs dependencies
+4. Runs build script if present
+5. Starts the application
+
+### Example Project Structure
+
+```
+my-node-app/
+├── package.json
+├── package-lock.json
+├── src/
+│   └── index.js
+└── .nvmrc (optional)
+```
+
+### Service Configuration
+
+```json
+{
+  "name": "web",
+  "buildStrategy": "auto-node",
+  "gitUrl": "https://github.com/username/my-node-app.git",
+  "env": {
+    "NODE_ENV": "production"
+  }
+}
+```
+
+### Package Manager Detection
+
+Narvana automatically detects your package manager:
+
+- `package-lock.json` → npm
+- `yarn.lock` → yarn
+- `pnpm-lock.yaml` → pnpm
+
+### Build and Start Scripts
+
+Narvana looks for these scripts in `package.json`:
+
+```json
+{
+  "scripts": {
+    "build": "webpack --mode production",
+    "start": "node dist/index.js"
+  }
+}
+```
+
+If a `build` script exists, it runs before starting the application.
+
+<Aside type='tip'>
+For Next.js apps, Narvana automatically runs `next build` and `next start`.
+</Aside>
+
+## Auto-Python Strategy
+
+Automatically builds Python applications using pip or poetry.
+
+### When to Use
+
+- Python applications with `requirements.txt` or `pyproject.toml`
+- Django, Flask, FastAPI, or other Python frameworks
+- Standard Python project structure
+
+### Auto-Detection
+
+Narvana detects Python projects by looking for:
+- `requirements.txt` file
+- `pyproject.toml` file
+- `.py` files
+
+### What It Does
+
+1. Detects Python version from `runtime.txt`, `pyproject.toml`, or uses Python 3.11
+2. Creates a virtual environment
+3. Installs dependencies using pip or poetry
+4. Starts the application
+
+### Example Project Structure
+
+```
+my-python-app/
+├── requirements.txt
+├── runtime.txt (optional)
+├── app.py
+└── wsgi.py
+```
+
+Or with Poetry:
+
+```
+my-python-app/
+├── pyproject.toml
+├── poetry.lock
+└── app/
+    └── main.py
+```
+
+### Service Configuration
+
+```json
+{
+  "name": "api",
+  "buildStrategy": "auto-python",
+  "gitUrl": "https://github.com/username/my-python-app.git",
+  "env": {
+    "FLASK_APP": "app.py",
+    "FLASK_ENV": "production"
+  }
+}
+```
+
+### Python Version
+
+Specify Python version in `runtime.txt`:
+
+```
+python-3.11
+```
+
+Or in `pyproject.toml`:
+
+```toml
+[tool.poetry.dependencies]
+python = "^3.11"
+```
+
+### Start Command
+
+Narvana looks for common entry points:
+
+1. `Procfile` with `web:` command
+2. `wsgi.py` for WSGI applications
+3. `asgi.py` for ASGI applications
+4. `app.py` or `main.py` as fallback
+
+You can also specify explicitly:
+
+```json
+{
+  "env": {
+    "START_COMMAND": "gunicorn app:app --bind 0.0.0.0:8000"
+  }
+}
+```
+
+## Auto-Database Strategy
+
+Provisions managed database instances.
+
+### When to Use
+
+- You need a database for your application
+- You want automatic provisioning and management
+- You need connection string injection
+
+### Supported Databases
+
+- PostgreSQL (versions 13, 14, 15, 16)
+- MySQL (versions 5.7, 8.0)
+- MariaDB (versions 10.6, 10.11)
+- MongoDB (versions 5.0, 6.0, 7.0)
+- Redis (versions 6.2, 7.0, 7.2)
+- SQLite (for development only)
+
+### Service Configuration
+
+```json
+{
+  "name": "postgres",
+  "buildStrategy": "auto-database",
+  "databaseType": "postgresql",
+  "databaseVersion": "15",
+  "resourceTier": "medium",
+  "env": {
+    "POSTGRES_DB": "myapp",
+    "POSTGRES_USER": "myapp",
+    "POSTGRES_PASSWORD": "secure-password"
+  }
+}
+```
+
+### Connection Strings
+
+Narvana automatically generates connection strings:
+
+```json
+{
+  "name": "api",
+  "dependencies": ["postgres"],
+  "env": {
+    "DATABASE_URL": "${postgres.connectionString}"
+  }
+}
+```
+
+See [Database Services](/docs/user-guide/database-services) for more details.
+
+## Dockerfile Strategy
+
+Uses your existing Dockerfile to build the application.
+
+### When to Use
+
+- You already have a working Dockerfile
+- You need custom build steps not covered by auto-detection
+- You're migrating from Docker-based deployments
+
+### Auto-Detection
+
+Narvana detects Dockerfile projects by looking for:
+- `Dockerfile` in the repository root
+- `Dockerfile` in the specified `gitPath`
+
+### What It Does
+
+1. Builds the Docker image using your Dockerfile
+2. Converts to OCI format
+3. Pushes to the binary cache
+4. Deploys to nodes
+
+### Example Dockerfile
+
+```dockerfile
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci --only=production
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["node", "index.js"]
+```
+
+### Service Configuration
+
+```json
+{
+  "name": "web",
+  "buildStrategy": "dockerfile",
+  "gitUrl": "https://github.com/username/my-app.git",
+  "port": 3000
+}
+```
+
+### Custom Dockerfile Path
+
+If your Dockerfile is not in the root:
+
+```json
+{
+  "buildStrategy": "dockerfile",
+  "dockerfilePath": "docker/Dockerfile.prod"
+}
+```
+
+### Build Arguments
+
+Pass build arguments to Docker:
+
+```json
+{
+  "buildStrategy": "dockerfile",
+  "dockerBuildArgs": {
+    "NODE_ENV": "production",
+    "API_URL": "https://api.example.com"
+  }
+}
+```
+
+<Aside type='note'>
+The dockerfile strategy provides a smooth migration path from Docker-based deployments while still benefiting from Narvana's orchestration.
+</Aside>
+
+## Nixpacks Strategy
+
+Uses Nixpacks for Heroku-style buildpack-based builds.
+
+### When to Use
+
+- You want Heroku-like simplicity
+- Your project doesn't fit other auto-detection strategies
+- You need buildpack compatibility
+
+### What It Does
+
+1. Analyzes your project to detect language and framework
+2. Generates a build plan
+3. Builds using Nix for reproducibility
+4. Creates a deployable artifact
+
+### Service Configuration
+
+```json
+{
+  "name": "web",
+  "buildStrategy": "nixpacks",
+  "gitUrl": "https://github.com/username/my-app.git"
+}
+```
+
+### Supported Languages
+
+Nixpacks supports many languages and frameworks:
+
+- Node.js (React, Next.js, Vue, etc.)
+- Python (Django, Flask, FastAPI)
+- Go
+- Rust
+- Ruby (Rails, Sinatra)
+- PHP (Laravel, Symfony)
+- Java (Spring Boot, Maven, Gradle)
+- And many more
+
+### Customization
+
+Create a `nixpacks.toml` file for customization:
+
+```toml
+[phases.setup]
+nixPkgs = ["nodejs-18_x", "yarn"]
+
+[phases.build]
+cmds = ["yarn install", "yarn build"]
+
+[start]
+cmd = "yarn start"
+```
+
+## Choosing a Strategy
+
+### Decision Tree
+
+```
+Do you have a flake.nix?
+├─ Yes → Use "flake"
+└─ No
+   ├─ Do you have a Dockerfile?
+   │  ├─ Yes → Use "dockerfile"
+   │  └─ No
+   │     ├─ Is it a database?
+   │     │  ├─ Yes → Use "auto-database"
+   │     │  └─ No
+   │     │     ├─ Do you have go.mod?
+   │     │     │  ├─ Yes → Use "auto-go"
+   │     │     │  └─ No
+   │     │     │     ├─ Do you have Cargo.toml?
+   │     │     │     │  ├─ Yes → Use "auto-rust"
+   │     │     │     │  └─ No
+   │     │     │     │     ├─ Do you have package.json?
+   │     │     │     │     │  ├─ Yes → Use "auto-node"
+   │     │     │     │     │  └─ No
+   │     │     │     │     │     ├─ Do you have requirements.txt?
+   │     │     │     │     │     │  ├─ Yes → Use "auto-python"
+   │     │     │     │     │     │  └─ No → Use "nixpacks"
+```
+
+### Recommendations
+
+**For beginners**: Start with auto-detection strategies (`auto-go`, `auto-node`, etc.)
+
+**For Docker users**: Use `dockerfile` strategy for easy migration
+
+**For advanced users**: Use `flake` strategy for maximum control
+
+**For Heroku users**: Use `nixpacks` for familiar workflow
+
+## Build Performance
+
+### Caching
+
+All strategies benefit from Narvana's binary caching:
+
+- **First build**: Downloads and builds all dependencies
+- **Subsequent builds**: Reuses cached artifacts
+- **Shared cache**: All nodes share the same cache
+
+### Build Times
+
+Typical build times (after cache warm-up):
+
+| Strategy | First Build | Cached Build |
+|----------|-------------|--------------|
+| `flake` | 2-10 min | 10-30 sec |
+| `auto-go` | 1-5 min | 10-20 sec |
+| `auto-rust` | 5-15 min | 20-40 sec |
+| `auto-node` | 2-8 min | 15-30 sec |
+| `auto-python` | 1-5 min | 10-20 sec |
+| `dockerfile` | 2-10 min | 15-30 sec |
+| `nixpacks` | 2-8 min | 15-30 sec |
+
+<Aside type='tip'>
+Build times improve dramatically after the first build due to Nix's aggressive caching.
+</Aside>
+
+## Troubleshooting
+
+### "Build strategy not supported"
+
+Ensure you're using one of the supported strategies. Check for typos in the strategy name.
+
+### "Auto-detection failed"
+
+The auto-detection couldn't determine your project type:
+
+1. Verify required files exist (`go.mod`, `package.json`, etc.)
+2. Check file locations (must be in repository root or `gitPath`)
+3. Try specifying the strategy explicitly
+4. Use `nixpacks` as a fallback
+
+### "Dockerfile not found"
+
+When using `dockerfile` strategy:
+
+1. Verify `Dockerfile` exists in repository root
+2. Check `dockerfilePath` if using custom location
+3. Ensure file is committed to Git
+
+### "Nix build failed"
+
+Check the build logs for specific errors:
+
+```bash
+curl -X GET https://your-narvana-instance.com/v1/builds/bld_abc123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Common issues:
+- Missing dependencies in Nix expression
+- Network issues during dependency fetch
+- Incorrect package versions
+- Build script errors
+
+## Next Steps
+
+- [Configure resources for your builds](/docs/user-guide/resource-management)
+- [Set up database services](/docs/user-guide/database-services)
+- [Deploy your application](/docs/user-guide/deployments)
+- [Learn about the build system architecture](/docs/developer-guide/build-workers)

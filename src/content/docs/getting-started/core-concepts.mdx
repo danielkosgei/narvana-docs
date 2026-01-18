@@ -1,0 +1,561 @@
+---
+title: 'Core Concepts'
+description: 'Understand the fundamental concepts of Narvana: apps, services, deployments, and more'
+category: 'getting-started'
+order: 4
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+Understanding Narvana's core concepts will help you effectively deploy and manage your applications. This guide explains the key abstractions and how they work together.
+
+## Applications
+
+An **application** is a logical grouping of related services. Think of it as a project or product that may consist of multiple components.
+
+### Characteristics
+
+- **Namespace**: Applications provide a namespace for organizing services
+- **Multi-service**: An application can contain multiple services (web servers, workers, databases)
+- **Shared context**: Services within an app can easily communicate with each other
+- **Resource grouping**: Helps organize and track resource usage per project
+
+### Example Structure
+
+```
+Application: "e-commerce"
+├── Service: "web" (Next.js frontend)
+├── Service: "api" (Go backend)
+├── Service: "worker" (Python background jobs)
+└── Service: "postgres" (PostgreSQL database)
+```
+
+### When to Create Multiple Apps
+
+- **Separate projects**: Different products or services
+- **Environment isolation**: Separate apps for staging vs production
+- **Team boundaries**: Different teams managing different applications
+- **Security boundaries**: Different security requirements or access controls
+
+## Services
+
+A **service** is a deployable component within an application. It represents a single process or container that performs a specific function.
+
+### Service Types
+
+#### Application Services
+
+These are your custom applications:
+
+- **Web servers**: HTTP/HTTPS services that handle requests
+- **API servers**: Backend services exposing APIs
+- **Workers**: Background job processors
+- **Cron jobs**: Scheduled tasks
+
+#### Database Services
+
+Managed database instances:
+
+- PostgreSQL, MySQL, MariaDB
+- MongoDB, Redis
+- SQLite (for development)
+
+### Service Configuration
+
+Each service is defined by:
+
+```json
+{
+  "name": "api",
+  "gitUrl": "https://github.com/org/repo.git",
+  "gitBranch": "main",
+  "buildStrategy": "auto-go",
+  "resourceTier": "medium",
+  "env": {
+    "DATABASE_URL": "postgres://...",
+    "API_KEY": "secret"
+  },
+  "ports": [
+    { "containerPort": 8080, "protocol": "http" }
+  ]
+}
+```
+
+### Service Lifecycle
+
+<Diagram code={`
+stateDiagram-v2
+    [*] --> Created: Create Service
+    Created --> Building: Trigger Deploy
+    Building --> Built: Build Success
+    Building --> Failed: Build Failed
+    Built --> Scheduled: Schedule
+    Scheduled --> Deploying: Assign to Node
+    Deploying --> Running: Start Success
+    Deploying --> Failed: Start Failed
+    Running --> Stopped: Stop Service
+    Running --> Deploying: Update Deploy
+    Stopped --> [*]
+    Failed --> Building: Retry
+`} caption="Service Lifecycle State Machine" />
+
+## Deployments
+
+A **deployment** represents a specific version of a service running on infrastructure. Each time you deploy a service, a new deployment is created.
+
+### Deployment Process
+
+1. **Trigger**: User or CI/CD triggers a deployment
+2. **Build**: Source code is built into a deployable artifact
+3. **Schedule**: Scheduler selects an appropriate node
+4. **Deploy**: Artifact is deployed to the selected node
+5. **Run**: Service starts and begins handling traffic
+
+### Deployment Attributes
+
+- **Immutable**: Once created, deployments don't change
+- **Versioned**: Each deployment has a unique ID and version
+- **Traceable**: Full history of what was deployed when
+- **Rollback-able**: Previous deployments can be restored
+
+### Deployment Strategies
+
+#### Rolling Deployment (Default)
+
+New version gradually replaces old version:
+
+```
+Old: [v1] [v1] [v1]
+     [v2] [v1] [v1]  → One instance updated
+     [v2] [v2] [v1]  → Two instances updated
+     [v2] [v2] [v2]  → All instances updated
+```
+
+#### Blue-Green Deployment
+
+New version deployed alongside old, then traffic switched:
+
+```
+Blue (v1):  [v1] [v1] [v1] ← 100% traffic
+Green (v2): [v2] [v2] [v2] ← 0% traffic
+                            ↓ Switch
+Blue (v1):  [v1] [v1] [v1] ← 0% traffic
+Green (v2): [v2] [v2] [v2] ← 100% traffic
+```
+
+<Aside type='note'>
+Blue-green deployments are planned for a future release. Currently, Narvana uses rolling deployments.
+</Aside>
+
+## Build Strategies
+
+Build strategies determine how your source code is transformed into a deployable artifact. Narvana supports multiple strategies to accommodate different project types.
+
+### Nix Flake
+
+Use when you have a `flake.nix` in your repository:
+
+```json
+{
+  "buildStrategy": "flake",
+  "flakeAttr": "packages.x86_64-linux.default"
+}
+```
+
+**Best for**: Projects already using Nix, maximum control
+
+### Auto-Detection Strategies
+
+Narvana can automatically detect and build common languages:
+
+#### auto-go
+
+Detects Go projects with `go.mod`:
+
+```json
+{
+  "buildStrategy": "auto-go"
+}
+```
+
+#### auto-rust
+
+Detects Rust projects with `Cargo.toml`:
+
+```json
+{
+  "buildStrategy": "auto-rust"
+}
+```
+
+#### auto-node
+
+Detects Node.js projects with `package.json`:
+
+```json
+{
+  "buildStrategy": "auto-node",
+  "nodeVersion": "20"
+}
+```
+
+#### auto-python
+
+Detects Python projects with `requirements.txt` or `pyproject.toml`:
+
+```json
+{
+  "buildStrategy": "auto-python",
+  "pythonVersion": "3.11"
+}
+```
+
+### Dockerfile
+
+Use existing Dockerfiles:
+
+```json
+{
+  "buildStrategy": "dockerfile",
+  "dockerfilePath": "Dockerfile"
+}
+```
+
+**Best for**: Projects with existing Docker builds
+
+### Nixpacks
+
+Heroku-style buildpacks powered by Nix:
+
+```json
+{
+  "buildStrategy": "nixpacks"
+}
+```
+
+**Best for**: Simple projects, quick prototypes
+
+### Database Strategy
+
+For managed databases:
+
+```json
+{
+  "buildStrategy": "auto-database",
+  "databaseType": "postgresql",
+  "databaseVersion": "15"
+}
+```
+
+## Resource Tiers
+
+Resource tiers provide predefined CPU and memory allocations for services.
+
+### Available Tiers
+
+| Tier | CPU Cores | Memory | Best For |
+|------|-----------|--------|----------|
+| `nano` | 0.25 | 256 MB | Tiny services, cron jobs |
+| `small` | 0.5 | 512 MB | Small APIs, workers |
+| `medium` | 1 | 1 GB | Standard web apps |
+| `large` | 2 | 2 GB | Larger applications |
+| `xlarge` | 4 | 4 GB | Resource-intensive apps |
+
+### Custom Resources
+
+You can also specify exact resources:
+
+```json
+{
+  "resources": {
+    "cpuCores": 1.5,
+    "memoryMB": 1536
+  }
+}
+```
+
+### Resource Limits
+
+- **Requests**: Guaranteed resources
+- **Limits**: Maximum resources allowed
+- **Overcommit**: Nodes can overcommit CPU but not memory
+
+<Aside type='caution'>
+Choose resource tiers carefully. Under-provisioning can cause performance issues, while over-provisioning wastes resources.
+</Aside>
+
+## Node Architecture
+
+Nodes are the compute resources where your services actually run. Understanding node architecture helps you optimize deployments.
+
+### Node Components
+
+<Diagram code={`
+graph TB
+    subgraph "Node Agent"
+        Agent[Agent Process]
+        Scheduler[Local Scheduler]
+        Monitor[Resource Monitor]
+    end
+    
+    subgraph "Container Runtime"
+        Podman[Podman]
+        C1[Container 1]
+        C2[Container 2]
+        C3[Container N]
+    end
+    
+    subgraph "Nix Store"
+        Store[/nix/store]
+        Cache[Binary Cache]
+    end
+    
+    Agent <--> Scheduler
+    Agent <--> Monitor
+    Scheduler --> Podman
+    Podman --> C1
+    Podman --> C2
+    Podman --> C3
+    C1 --> Store
+    C2 --> Store
+    C3 --> Store
+    Store <--> Cache
+    
+    style Agent fill:#4f46e5
+    style Podman fill:#059669
+    style Store fill:#db2777
+`} caption="Node Agent Architecture" />
+
+### Node Attributes
+
+- **Name**: Unique identifier for the node
+- **Region**: Logical grouping (e.g., "us-east", "eu-west")
+- **Capacity**: Total CPU and memory available
+- **Status**: Online, offline, draining
+- **Deployments**: List of services running on the node
+
+### Node Selection
+
+The scheduler considers several factors when placing deployments:
+
+1. **Resource availability**: Does the node have enough CPU/memory?
+2. **Cache locality**: Does the node already have the build artifacts?
+3. **Region affinity**: Prefer nodes in the same region
+4. **Load balancing**: Distribute load across nodes
+5. **Constraints**: Honor any placement constraints
+
+### Deployment Modes
+
+Nodes support two deployment modes:
+
+#### OCI Mode (Default)
+
+Services run as OCI containers via Podman:
+
+- **Pros**: Standard container format, wide compatibility
+- **Cons**: Slight overhead from containerization
+
+#### Pure Nix Mode
+
+Services run directly from Nix store paths:
+
+- **Pros**: Minimal overhead, maximum efficiency
+- **Cons**: Requires Nix-native builds
+
+<Aside type='tip'>
+Start with OCI mode for compatibility, then optimize with Pure Nix mode for performance-critical services.
+</Aside>
+
+## Environment Variables
+
+Environment variables configure service behavior at runtime.
+
+### System Variables
+
+Narvana automatically injects these:
+
+- `PORT`: Port the service should listen on
+- `NODE_NAME`: Name of the node running the service
+- `DEPLOYMENT_ID`: Unique deployment identifier
+- `SERVICE_NAME`: Name of the service
+- `APP_NAME`: Name of the application
+
+### User Variables
+
+You define these in service configuration:
+
+```json
+{
+  "env": {
+    "DATABASE_URL": "postgres://...",
+    "API_KEY": "secret-key",
+    "LOG_LEVEL": "info"
+  }
+}
+```
+
+### Service Discovery
+
+Services in the same app can discover each other:
+
+- `<service-name>`: Resolves to service within the same app
+- `<service-name>.<app-name>`: Fully qualified service name
+
+Example:
+
+```bash
+# From "web" service, connect to "postgres" service
+DATABASE_URL=postgres://postgres:5432/mydb
+```
+
+## Secrets Management
+
+Sensitive data should never be stored in plain text. Narvana uses SOPS for secrets encryption.
+
+### How It Works
+
+1. **Encrypt**: Secrets are encrypted with age keys
+2. **Store**: Encrypted secrets stored in Git or control plane
+3. **Deploy**: Secrets decrypted at deployment time
+4. **Inject**: Decrypted values injected as environment variables
+
+### Example
+
+```bash
+# Create a secret
+echo "DATABASE_PASSWORD=super-secret" | \
+  sops --encrypt --age <public-key> > secrets.enc
+
+# Reference in service config
+{
+  "secretsFile": "secrets.enc"
+}
+```
+
+See the [Secrets Management Guide](/docs/user-guide/secrets-management) for details.
+
+## Networking
+
+### Service Exposure
+
+Services can be exposed in different ways:
+
+#### Internal Only
+
+Service accessible only within the cluster:
+
+```json
+{
+  "exposure": "internal"
+}
+```
+
+#### External HTTP/HTTPS
+
+Service accessible from the internet:
+
+```json
+{
+  "exposure": "external",
+  "ports": [
+    { "containerPort": 8080, "protocol": "http" }
+  ]
+}
+```
+
+### Custom Domains
+
+Map custom domains to services:
+
+```json
+{
+  "domains": [
+    "api.example.com",
+    "www.example.com"
+  ]
+}
+```
+
+Narvana automatically provisions TLS certificates via Let's Encrypt.
+
+## Logs and Monitoring
+
+### Log Aggregation
+
+Logs from all services are collected and stored:
+
+- **Stdout/stderr**: Captured automatically
+- **Structured logs**: JSON logs parsed and indexed
+- **Retention**: Configurable retention period
+
+### Metrics
+
+Basic metrics collected for all services:
+
+- CPU usage
+- Memory usage
+- Network I/O
+- Request rate (for HTTP services)
+- Error rate
+
+### Health Checks
+
+Define health checks for your services:
+
+```json
+{
+  "healthCheck": {
+    "path": "/health",
+    "interval": 30,
+    "timeout": 5,
+    "unhealthyThreshold": 3
+  }
+}
+```
+
+## Putting It All Together
+
+Here's how all these concepts work together in a typical workflow:
+
+<Diagram code={`
+sequenceDiagram
+    participant User
+    participant API as Control Plane API
+    participant Builder as Build Worker
+    participant Scheduler
+    participant Node as Node Agent
+    participant Cache as Binary Cache
+    
+    User->>API: Create App
+    User->>API: Create Service
+    User->>API: Trigger Deploy
+    
+    API->>Builder: Start Build
+    Builder->>Builder: Build with Nix
+    Builder->>Cache: Push Artifacts
+    Builder->>API: Build Complete
+    
+    API->>Scheduler: Schedule Deployment
+    Scheduler->>Scheduler: Select Node
+    Scheduler->>Node: Deploy Service
+    
+    Node->>Cache: Pull Artifacts
+    Node->>Node: Start Container
+    Node->>API: Deployment Running
+    
+    API->>User: Deployment Success
+`} caption="Complete Deployment Flow" />
+
+## Next Steps
+
+Now that you understand Narvana's core concepts, you're ready to dive deeper:
+
+- **[Build Strategies Guide](/docs/user-guide/build-strategies)**: Learn about all build strategies in detail
+- **[Resource Management](/docs/user-guide/resource-management)**: Optimize resource allocation
+- **[Deployments Guide](/docs/user-guide/deployments)**: Master deployment workflows
+- **[Architecture Overview](/docs/developer-guide/architecture-overview)**: Understand the system architecture
+- **[API Reference](/api)**: Explore the complete API
+
+For hands-on practice, try the [Quick Start Guide](/docs/getting-started/quick-start) if you haven't already!

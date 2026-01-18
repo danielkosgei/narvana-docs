@@ -1,0 +1,280 @@
+---
+import { Button } from 'astro-pure/user'
+import PageLayout from '@/layouts/CommonPage.astro'
+
+const headings = [
+  { depth: 2, slug: 'mission', text: 'Mission' },
+  { depth: 2, slug: 'technology-stack', text: 'Technology Stack' },
+  { depth: 2, slug: 'community', text: 'Community' },
+  { depth: 2, slug: 'contributing', text: 'Contributing' },
+  { depth: 2, slug: 'license', text: 'License' }
+]
+---
+
+<PageLayout 
+  title='About Narvana'
+  description='Learn about Narvana - a self-hosted Platform-as-a-Service built with Nix, Go, gRPC, and Podman. Discover our mission, technology stack, and how to contribute.'
+  keywords={['Narvana', 'about', 'mission', 'technology stack', 'Go', 'Nix', 'gRPC', 'Podman', 'open source', 'Apache 2.0', 'contributing']}
+  {headings}
+>
+  <p>
+    Narvana is a self-hosted Platform-as-a-Service (PaaS) that brings the power of reproducible
+    builds and declarative infrastructure to application deployment.
+  </p>
+
+  {/* Mission */}
+  <h2 id='mission'>Mission</h2>
+  <p>
+    Modern application deployment is often complex, fragile, and difficult to reproduce. Developers
+    face challenges with inconsistent build environments, dependency conflicts, and opaque
+    deployment processes. Traditional PaaS solutions either lock you into proprietary platforms or
+    require extensive DevOps expertise to self-host.
+  </p>
+  <p>
+    Narvana solves these problems by leveraging <strong>Nix</strong> for reproducible builds and
+    <strong>Podman</strong> for secure container orchestration. Our goal is to provide:
+  </p>
+  <ul>
+    <li>
+      <strong>Reproducible Builds:</strong> Every build is deterministic and cacheable, eliminating
+      "works on my machine" problems
+    </li>
+    <li>
+      <strong>Self-Hosted Control:</strong> Run your own PaaS on your infrastructure without vendor
+      lock-in
+    </li>
+    <li>
+      <strong>Developer Experience:</strong> Simple workflows that don't sacrifice power or
+      flexibility
+    </li>
+    <li>
+      <strong>Multi-Tenancy:</strong> Support multiple organizations and users with proper isolation
+    </li>
+    <li>
+      <strong>Flexible Deployment:</strong> Choose between OCI containers or pure Nix deployments
+      based on your needs
+    </li>
+  </ul>
+  <p>
+    Whether you're a solo developer, a startup, or an enterprise team, Narvana provides the tools
+    to deploy applications reliably and efficiently on your own infrastructure.
+  </p>
+
+  {/* Technology Stack */}
+  <h2 id='technology-stack'>Technology Stack</h2>
+  <p>
+    Narvana is built on a carefully chosen technology stack that prioritizes reliability,
+    performance, and developer experience:
+  </p>
+
+  <h3>Go</h3>
+  <p>
+    Both the control plane and node agent are written in <strong>Go</strong>, providing excellent
+    performance, strong concurrency primitives, and straightforward deployment. Go's static
+    compilation means Narvana components are single binaries with no runtime dependencies.
+  </p>
+
+  <h3>Nix</h3>
+  <p>
+    <strong>Nix</strong> is the foundation of Narvana's build system. It provides:
+  </p>
+  <ul>
+    <li>
+      <strong>Reproducibility:</strong> Builds are deterministic and can be reproduced exactly
+    </li>
+    <li>
+      <strong>Caching:</strong> Build artifacts are content-addressed and can be shared via binary
+      caches
+    </li>
+    <li>
+      <strong>Declarative Configuration:</strong> Infrastructure and dependencies are declared, not
+      scripted
+    </li>
+    <li>
+      <strong>Language Agnostic:</strong> Support for Go, Rust, Node.js, Python, and more out of
+      the box
+    </li>
+  </ul>
+
+  <h3>gRPC</h3>
+  <p>
+    Communication between the control plane and node agents uses <strong>gRPC</strong> with
+    bidirectional streaming. This provides:
+  </p>
+  <ul>
+    <li>
+      <strong>Efficient Communication:</strong> Binary protocol with HTTP/2 multiplexing
+    </li>
+    <li>
+      <strong>Type Safety:</strong> Protocol Buffers ensure type-safe communication
+    </li>
+    <li>
+      <strong>Real-time Updates:</strong> Bidirectional streaming enables live deployment status
+    </li>
+  </ul>
+
+  <h3>Podman</h3>
+  <p>
+    <strong>Podman</strong> manages container execution on node agents, offering:
+  </p>
+  <ul>
+    <li>
+      <strong>Rootless Containers:</strong> Enhanced security without requiring root privileges
+    </li>
+    <li>
+      <strong>OCI Compatibility:</strong> Works with standard container images
+    </li>
+    <li>
+      <strong>Systemd Integration:</strong> Native integration with systemd for process management
+    </li>
+  </ul>
+
+  <h3>Architecture Philosophy</h3>
+  <p>
+    Narvana's architecture follows these principles:
+  </p>
+  <ul>
+    <li>
+      <strong>Separation of Concerns:</strong> Control plane handles orchestration, node agents
+      handle execution
+    </li>
+    <li>
+      <strong>Distributed by Design:</strong> Scale horizontally by adding more node agents
+    </li>
+    <li>
+      <strong>Cache Locality:</strong> Intelligent scheduling keeps builds on nodes with cached
+      dependencies
+    </li>
+    <li>
+      <strong>Dual Build Modes:</strong> Choose OCI containers for compatibility or pure Nix for
+      maximum reproducibility
+    </li>
+  </ul>
+
+  {/* Community */}
+  <h2 id='community'>Community</h2>
+  <p>
+    Narvana is an open-source project and we welcome contributions, feedback, and community
+    involvement.
+  </p>
+
+  <h3>GitHub Repositories</h3>
+  <ul>
+    <li>
+      <strong>Control Plane:</strong> <a
+        href='https://github.com/narvanalabs/control-plane'
+        target='_blank'>github.com/narvanalabs/control-plane</a
+      >
+    </li>
+    <li>
+      <strong>Node Agent:</strong> <a
+        href='https://github.com/narvanalabs/node-agent'
+        target='_blank'>github.com/narvanalabs/node-agent</a
+      >
+    </li>
+  </ul>
+
+  <h3>Get Involved</h3>
+  <p>Join the Narvana community:</p>
+  <ul>
+    <li>
+      <strong>Discussions:</strong> Ask questions and share ideas on <a
+        href='https://github.com/narvanalabs/control-plane/discussions'
+        target='_blank'>GitHub Discussions</a
+      >
+    </li>
+    <li>
+      <strong>Issues:</strong> Report bugs or request features on <a
+        href='https://github.com/narvanalabs/control-plane/issues'
+        target='_blank'>GitHub Issues</a
+      >
+    </li>
+    <li>
+      <strong>Pull Requests:</strong> Contribute code improvements and new features
+    </li>
+  </ul>
+
+  {/* Contributing */}
+  <h2 id='contributing'>Contributing</h2>
+  <p>
+    We welcome contributions from developers of all skill levels. Whether you're fixing a typo,
+    improving documentation, or adding a major feature, your contributions help make Narvana
+    better.
+  </p>
+
+  <h3>How to Contribute</h3>
+  <ul>
+    <li>
+      <strong>Code Contributions:</strong> See our <a href='/docs/developer-guide/contributing'
+        >Contributing Guide</a
+      > for detailed instructions on setting up your development environment and submitting pull requests
+    </li>
+    <li>
+      <strong>Documentation:</strong> Help improve these docs by submitting corrections or writing
+      new guides
+    </li>
+    <li>
+      <strong>Bug Reports:</strong> Report issues with detailed reproduction steps
+    </li>
+    <li>
+      <strong>Feature Requests:</strong> Propose new features or improvements
+    </li>
+    <li>
+      <strong>Testing:</strong> Help test new releases and provide feedback
+    </li>
+  </ul>
+
+  <Button
+    title='View Contributing Guide'
+    class='w-fit'
+    href='/docs/developer-guide/contributing'
+    variant='ahead'
+  />
+
+  <h3>Code of Conduct</h3>
+  <p>
+    We are committed to providing a welcoming and inclusive environment. All contributors are
+    expected to follow our code of conduct, which promotes respect, collaboration, and
+    constructive communication.
+  </p>
+
+  {/* License */}
+  <h2 id='license'>License</h2>
+  <p>
+    Narvana is open source software licensed under the <strong>Apache License 2.0</strong>. This
+    means you are free to:
+  </p>
+  <ul>
+    <li>Use Narvana for any purpose, including commercial applications</li>
+    <li>Modify the source code to suit your needs</li>
+    <li>Distribute your modifications</li>
+    <li>Use Narvana in proprietary software</li>
+  </ul>
+  <p>
+    The Apache 2.0 license is permissive and business-friendly while providing patent protection
+    for users.
+  </p>
+  <p>
+    <strong>Full License Text:</strong>
+  </p>
+  <ul>
+    <li>
+      Control Plane: <a
+        href='https://github.com/narvanalabs/control-plane/blob/main/LICENSE'
+        target='_blank'>View License</a
+      >
+    </li>
+    <li>
+      Node Agent: <a
+        href='https://github.com/narvanalabs/node-agent/blob/main/LICENSE'
+        target='_blank'>View License</a
+      >
+    </li>
+  </ul>
+
+  <h3>Attribution</h3>
+  <p>
+    If you use Narvana in your project, we appreciate (but don't require) attribution. You can
+    link back to this documentation site or the GitHub repositories.
+  </p>
+</PageLayout>

@@ -1,0 +1,513 @@
+---
+title: 'Deployment Modes'
+description: 'Understanding OCI container and Pure Nix deployment modes in Narvana'
+category: 'node-agent'
+order: 4
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## Overview
+
+The Narvana Node Agent supports two distinct deployment modes for running applications:
+
+1. **OCI Container Mode**: Traditional container-based deployments using Podman
+2. **Pure Nix Mode**: Nix-native deployments running directly from the Nix store
+
+Each mode has its own strengths and use cases. Understanding the differences helps you choose the right mode for your applications.
+
+## OCI Container Mode
+
+OCI (Open Container Initiative) mode uses standard container images and runs them with Podman. This is the most compatible mode and works with any OCI-compliant container image.
+
+### How It Works
+
+<Diagram 
+  code={`sequenceDiagram
+    participant CP as Control Plane
+    participant NA as Node Agent
+    participant Podman as Podman
+    participant Registry as Container Registry
+    
+    CP->>NA: Deploy Request (OCI Image)
+    NA->>Registry: Pull Image
+    Registry-->>NA: Image Layers
+    NA->>Podman: Create Container
+    Podman->>Podman: Extract Layers
+    Podman->>Podman: Start Container
+    Podman-->>NA: Container Running
+    NA-->>CP: Deployment Success`}
+  caption="OCI Container Deployment Flow"
+/>
+
+### Deployment Process
+
+1. **Image Pull**: Node agent pulls the container image from a registry
+2. **Layer Extraction**: Podman extracts image layers to local storage
+3. **Container Creation**: Podman creates a container from the image
+4. **Network Setup**: Podman configures container networking
+5. **Volume Mounting**: Podman mounts any required volumes
+6. **Container Start**: Podman starts the container process
+7. **Health Check**: Node agent verifies container health
+
+### Configuration
+
+Enable OCI mode in the node agent configuration:
+
+```yaml
+deployment:
+  mode: "oci"
+
+podman:
+  socket: "unix:///run/podman/podman.sock"
+  network: "narvana"
+  storage_driver: "overlay"
+  pull:
+    always: false
+    registries:
+      - "docker.io"
+      - "ghcr.io"
+```
+
+### Example Deployment
+
+Deploy a service using an OCI image:
+
+```bash
+curl -X POST https://control-plane.example.com/v1/apps/myapp/services/web/deploy \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "buildStrategy": "dockerfile",
+    "image": "ghcr.io/myorg/myapp:v1.0.0",
+    "resources": {
+      "tier": "small"
+    },
+    "env": {
+      "PORT": "8080",
+      "DATABASE_URL": "postgres://..."
+    }
+  }'
+```
+
+The node agent will:
+1. Pull `ghcr.io/myorg/myapp:v1.0.0`
+2. Create a container with the specified environment variables
+3. Allocate resources according to the "small" tier
+4. Start the container
+5. Report status back to control plane
+
+### Advantages
+
+**Compatibility**: Works with any OCI-compliant image from any registry
+
+**Ecosystem**: Leverage the vast Docker/OCI ecosystem
+
+**Familiarity**: Most developers are familiar with containers
+
+**Tooling**: Rich tooling ecosystem (Docker Compose, Kubernetes manifests)
+
+**Multi-language**: Language-agnostic - works with any runtime
+
+### Disadvantages
+
+**Image Size**: Container images can be large (hundreds of MB to GBs)
+
+**Layer Duplication**: Different images may duplicate common layers
+
+**Build Reproducibility**: Not guaranteed unless using specific practices
+
+**Dependency Management**: Dependencies bundled in image, harder to share
+
+**Security**: Larger attack surface with full OS in container
+
+### Best Use Cases
+
+- **Third-party applications**: Deploying existing containerized apps
+- **Multi-language projects**: Projects using multiple languages/runtimes
+- **Quick migrations**: Moving from Docker/Kubernetes to Narvana
+- **Standard workflows**: Teams familiar with container workflows
+- **Binary-only apps**: Applications without source code access
+
+## Pure Nix Mode
+
+Pure Nix mode uses Nix to build and run applications directly from the Nix store. This provides reproducible builds and efficient dependency sharing.
+
+### How It Works
+
+<Diagram 
+  code={`sequenceDiagram
+    participant CP as Control Plane
+    participant NA as Node Agent
+    participant Attic as Attic Cache
+    participant Nix as Nix Store
+    
+    CP->>NA: Deploy Request (Nix Flake)
+    NA->>Attic: Fetch Closure
+    Attic-->>NA: Nix Closure
+    NA->>Nix: Realize Closure
+    Nix->>Nix: Link Dependencies
+    NA->>NA: Start Process
+    NA-->>CP: Deployment Success`}
+  caption="Pure Nix Deployment Flow"
+/>
+
+### Deployment Process
+
+1. **Flake Resolution**: Node agent receives Nix flake reference
+2. **Closure Fetch**: Downloads Nix closure from Attic cache
+3. **Store Realization**: Realizes closure in local Nix store
+4. **Dependency Linking**: Nix links all dependencies
+5. **Process Start**: Starts application directly from /nix/store
+6. **Health Check**: Node agent verifies process health
+
+### Configuration
+
+Enable Pure Nix mode in the node agent configuration:
+
+```yaml
+deployment:
+  mode: "nix"
+
+nix:
+  store_path: "/nix/store"
+  cache:
+    url: "https://cache.narvana.dev"
+    public_keys:
+      - "cache.narvana.dev:abc123..."
+  attic:
+    enabled: true
+    endpoint: "https://attic.narvana.dev"
+    cache_name: "narvana"
+    token: "${ATTIC_TOKEN}"
+```
+
+### Example Deployment
+
+Deploy a service using a Nix flake:
+
+```bash
+curl -X POST https://control-plane.example.com/v1/apps/myapp/services/api/deploy \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "buildStrategy": "flake",
+    "flakeRef": "github:myorg/myapp?ref=v1.0.0",
+    "resources": {
+      "tier": "small"
+    },
+    "env": {
+      "PORT": "8080",
+      "DATABASE_URL": "postgres://..."
+    }
+  }'
+```
+
+The node agent will:
+1. Fetch the Nix closure from Attic cache
+2. Realize the closure in /nix/store
+3. Set up environment variables
+4. Start the application process
+5. Report status back to control plane
+
+### Advantages
+
+**Reproducibility**: Bit-for-bit reproducible builds
+
+**Efficiency**: Shared dependencies across deployments
+
+**Small Closures**: Only includes necessary dependencies
+
+**Fast Deployments**: Cached builds deploy instantly
+
+**Atomic Updates**: Deployments are atomic operations
+
+**Rollback**: Easy rollback to previous versions
+
+### Disadvantages
+
+**Learning Curve**: Requires understanding Nix
+
+**Build Time**: Initial builds can be slow
+
+**Nix Requirement**: Requires Nix on build and runtime systems
+
+**Ecosystem**: Smaller ecosystem compared to containers
+
+**Debugging**: Different debugging workflow than containers
+
+### Best Use Cases
+
+- **Nix-native projects**: Projects already using Nix
+- **Reproducible builds**: When reproducibility is critical
+- **Microservices**: Many small services sharing dependencies
+- **Frequent deployments**: When deployment speed matters
+- **Resource-constrained**: When minimizing resource usage is important
+
+## Auto Mode
+
+Auto mode automatically selects the appropriate deployment mode based on the build strategy:
+
+```yaml
+deployment:
+  mode: "auto"
+```
+
+### Mode Selection Logic
+
+| Build Strategy | Selected Mode | Reason |
+|---------------|---------------|---------|
+| `flake` | Pure Nix | Native Nix flake |
+| `auto-go` | Pure Nix | Nix-based Go build |
+| `auto-rust` | Pure Nix | Nix-based Rust build |
+| `auto-node` | Pure Nix | Nix-based Node build |
+| `auto-python` | Pure Nix | Nix-based Python build |
+| `dockerfile` | OCI | Docker-based build |
+| `nixpacks` | OCI | Nixpacks produces OCI images |
+| `auto-database` | OCI | Database containers |
+
+<Aside type='tip'>
+Auto mode is recommended for most users. It provides the best of both worlds by automatically choosing the optimal deployment mode.
+</Aside>
+
+## Comparison
+
+### Feature Comparison
+
+| Feature | OCI Mode | Pure Nix Mode |
+|---------|----------|---------------|
+| **Reproducibility** | Partial | Complete |
+| **Build Speed** | Medium | Fast (cached) |
+| **Deploy Speed** | Slow (pull) | Fast (cached) |
+| **Disk Usage** | High | Low |
+| **Dependency Sharing** | Limited | Excellent |
+| **Compatibility** | Universal | Nix-only |
+| **Learning Curve** | Low | High |
+| **Ecosystem** | Large | Growing |
+| **Rollback** | Good | Excellent |
+| **Security** | Good | Excellent |
+
+### Performance Comparison
+
+#### Deployment Time
+
+**OCI Mode**:
+- First deployment: 30-120 seconds (image pull)
+- Subsequent deployments: 30-120 seconds (always pulls)
+- With cached image: 5-10 seconds
+
+**Pure Nix Mode**:
+- First deployment: 60-180 seconds (build + cache)
+- Subsequent deployments: 2-5 seconds (cached)
+- Rollback: 1-2 seconds (instant)
+
+#### Disk Usage
+
+**OCI Mode**:
+- Base image: 100-500 MB
+- Application layer: 50-200 MB
+- Total per service: 150-700 MB
+
+**Pure Nix Mode**:
+- Shared dependencies: 200-500 MB (one-time)
+- Application closure: 10-50 MB
+- Total per service: 10-50 MB (dependencies shared)
+
+#### Memory Usage
+
+**OCI Mode**:
+- Container overhead: 10-50 MB per container
+- Application memory: As configured
+
+**Pure Nix Mode**:
+- Process overhead: 1-5 MB per process
+- Application memory: As configured
+
+## Hybrid Deployments
+
+You can run both modes on the same node:
+
+```yaml
+deployment:
+  mode: "auto"  # Let control plane decide per service
+```
+
+This allows you to:
+- Use OCI for third-party applications
+- Use Pure Nix for your own applications
+- Optimize each service independently
+
+### Example Hybrid Setup
+
+```yaml
+# Node agent configuration
+deployment:
+  mode: "auto"
+  max_concurrent: 10
+
+podman:
+  socket: "unix:///run/podman/podman.sock"
+  network: "narvana"
+
+nix:
+  store_path: "/nix/store"
+  attic:
+    enabled: true
+    endpoint: "https://attic.narvana.dev"
+```
+
+Deploy different services with different modes:
+
+```bash
+# Deploy web frontend (OCI)
+curl -X POST .../services/web/deploy \
+  -d '{"buildStrategy": "dockerfile", "image": "nginx:alpine"}'
+
+# Deploy API backend (Pure Nix)
+curl -X POST .../services/api/deploy \
+  -d '{"buildStrategy": "flake", "flakeRef": "github:myorg/api"}'
+
+# Deploy database (OCI)
+curl -X POST .../services/db/deploy \
+  -d '{"buildStrategy": "auto-database", "image": "postgres:15"}'
+```
+
+## Migration Strategies
+
+### From OCI to Pure Nix
+
+If you want to migrate from OCI to Pure Nix:
+
+1. **Create Nix Flake**: Add a `flake.nix` to your project
+2. **Test Locally**: Build and test with Nix locally
+3. **Update Build Strategy**: Change from `dockerfile` to `flake`
+4. **Deploy**: Deploy using the new build strategy
+5. **Verify**: Ensure the deployment works correctly
+6. **Rollback if Needed**: Easy rollback to OCI if issues arise
+
+### From Pure Nix to OCI
+
+If you need to migrate from Pure Nix to OCI:
+
+1. **Create Dockerfile**: Add a Dockerfile to your project
+2. **Build Image**: Build and push OCI image
+3. **Update Build Strategy**: Change from `flake` to `dockerfile`
+4. **Deploy**: Deploy using the new build strategy
+5. **Verify**: Ensure the deployment works correctly
+
+## Troubleshooting
+
+### OCI Mode Issues
+
+**Image Pull Failures**:
+```bash
+# Check registry connectivity
+podman pull ghcr.io/myorg/myapp:v1.0.0
+
+# Check authentication
+podman login ghcr.io
+
+# Check node agent logs
+journalctl -u narvana-node-agent -f
+```
+
+**Container Start Failures**:
+```bash
+# Check container logs
+podman logs <container-id>
+
+# Check container status
+podman ps -a
+
+# Inspect container
+podman inspect <container-id>
+```
+
+### Pure Nix Mode Issues
+
+**Closure Fetch Failures**:
+```bash
+# Check Attic connectivity
+curl https://attic.narvana.dev
+
+# Check Nix cache
+nix-store --verify --check-contents
+
+# Check node agent logs
+journalctl -u narvana-node-agent -f
+```
+
+**Process Start Failures**:
+```bash
+# Check Nix store
+ls -la /nix/store
+
+# Test closure manually
+nix-store -r /nix/store/...
+
+# Check process logs
+journalctl -u narvana-node-agent -f
+```
+
+## Best Practices
+
+### Choosing a Mode
+
+**Use OCI Mode when**:
+- Deploying third-party applications
+- Team is unfamiliar with Nix
+- Need maximum compatibility
+- Using existing container images
+
+**Use Pure Nix Mode when**:
+- Building from source
+- Reproducibility is critical
+- Deploying many microservices
+- Want fast deployments
+- Team knows Nix
+
+**Use Auto Mode when**:
+- Want flexibility
+- Have mixed workloads
+- Want optimal mode per service
+- Unsure which mode to use
+
+### Performance Optimization
+
+**OCI Mode**:
+- Use smaller base images (Alpine, distroless)
+- Leverage layer caching
+- Use multi-stage builds
+- Pre-pull common images
+
+**Pure Nix Mode**:
+- Enable Attic cache
+- Share dependencies across services
+- Use binary caches
+- Enable garbage collection
+
+### Security Considerations
+
+**OCI Mode**:
+- Scan images for vulnerabilities
+- Use minimal base images
+- Run containers rootless
+- Apply security profiles
+
+**Pure Nix Mode**:
+- Verify Nix signatures
+- Use trusted binary caches
+- Keep Nix updated
+- Audit dependencies
+
+## Next Steps
+
+Now that you understand deployment modes:
+
+- [Monitor Node Operations](/docs/node-agent/operations) - Learn about monitoring and troubleshooting
+- [Configure Build Strategies](/docs/user-guide/build-strategies) - Choose the right build strategy
+- [Optimize Resource Usage](/docs/user-guide/resource-management) - Manage resources effectively
+

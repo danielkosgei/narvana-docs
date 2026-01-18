@@ -1,0 +1,119 @@
+---
+import '@pagefind/default-ui/css/ui.css'
+---
+
+<site-search>
+  <aside class='form my-4'>
+    {
+      import.meta.env.DEV ? (
+        <div class='w-full rounded-xl border-2 bg-transparent px-4 py-2 pe-3 outline-none focus:border-foreground'>
+          You are in Dev mode, the search is disabled.
+        </div>
+      ) : (
+        <div id='site-search' />
+      )
+    }
+  </aside>
+  <div class='search-hint text-sm text-muted-foreground mt-2'>
+    Press <kbd class='kbd'>Ctrl</kbd> + <kbd class='kbd'>K</kbd> (or <kbd class='kbd'>⌘</kbd> + <kbd class='kbd'>K</kbd> on Mac) to focus search
+  </div>
+</site-search>
+
+<script>
+  class SiteSearch extends HTMLElement {
+    constructor() {
+      super()
+      // const shouldStrip = this.dataset.stripTrailingSlash !== undefined
+      // const stripTrailingSlash = (path: string) => path.replace(/(.)\/(#.*)?$/, '$1$2')
+      // const formatURL = shouldStrip ? stripTrailingSlash : (path: string) => path
+      const formatURL = (path: string) => path.replace(/(.)\/(#.*)?$/, '$1$2')
+
+      window.addEventListener('DOMContentLoaded', () => {
+        // if (import.meta.env.DEV) return
+        const onIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1))
+        onIdle(async () => {
+          // @ts-expect-error — Missing types for @pagefind/default-ui package.
+          const { PagefindUI } = await import('@pagefind/default-ui')
+          new PagefindUI({
+            element: '#site-search',
+            baseUrl: import.meta.env.BASE_URL,
+            bundlePath: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/pagefind/`,
+            showImages: false,
+            showSubResults: true,
+            processResult: (result: { url: string; sub_results: Array<{ url: string }> }) => {
+              result.url = formatURL(result.url)
+              result.sub_results = result.sub_results.map((sub_result) => {
+                sub_result.url = formatURL(sub_result.url)
+                return sub_result
+              })
+            }
+          })
+
+          // Add keyboard shortcut support
+          this.setupKeyboardShortcuts()
+        })
+      })
+    }
+
+    setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e: KeyboardEvent) => {
+        // Check for Ctrl+K or Cmd+K
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+          e.preventDefault()
+          
+          // Focus the search input
+          const searchInput = document.querySelector('#site-search input') as HTMLInputElement
+          if (searchInput) {
+            searchInput.focus()
+            searchInput.select()
+          } else {
+            // If search input doesn't exist yet, navigate to search page
+            window.location.href = '/search'
+          }
+        }
+
+        // ESC to clear/blur search
+        if (e.key === 'Escape') {
+          const searchInput = document.querySelector('#site-search input') as HTMLInputElement
+          if (searchInput && document.activeElement === searchInput) {
+            searchInput.blur()
+          }
+        }
+      })
+    }
+  }
+  customElements.define('site-search', SiteSearch)
+</script>
+
+<style>
+  #site-search {
+    --pagefind-ui-scale: 0.8;
+    --pagefind-ui-primary: hsl(var(--primary) / var(--un-bg-opacity, 1));
+    --pagefind-ui-text: hsl(var(--foreground) / var(--un-text-opacity, 1));
+    --pagefind-ui-background: hsl(var(--muted) / var(--un-bg-opacity, 1));
+    --pagefind-ui-border: hsl(var(--border) / var(--un-border-opacity, 1));
+    --pagefind-ui-tag: hsl(var(--muted-foreground) / var(--un-text-opacity, 1));
+    --pagefind-ui-border-width: 2px;
+    --pagefind-ui-border-radius: calc(var(--radius) + 2px);
+    --pagefind-ui-image-border-radius: calc(var(--radius) + 2px);
+    --pagefind-ui-image-box-ratio: 3 / 2;
+    --pagefind-ui-font: sans-serif;
+  }
+
+  .kbd {
+    display: inline-block;
+    padding: 0.125rem 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: hsl(var(--foreground) / 0.8);
+    background-color: hsl(var(--muted) / 1);
+    border: 1px solid hsl(var(--border) / 1);
+    border-radius: 0.25rem;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  }
+
+  .search-hint {
+    text-align: center;
+  }
+</style>

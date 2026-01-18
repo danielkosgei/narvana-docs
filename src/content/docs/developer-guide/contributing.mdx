@@ -1,0 +1,560 @@
+---
+title: 'Contributing Guide'
+description: 'Learn how to contribute to Narvana with code style guidelines, PR process, and review guidelines'
+category: 'developer-guide'
+order: 9
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+
+## Welcome Contributors!
+
+Thank you for your interest in contributing to Narvana! This guide will help you get started with contributing code, documentation, and improvements to the project.
+
+## Getting Started
+
+### Prerequisites
+
+Before you begin, ensure you have:
+
+- [Nix](https://nixos.org/download.html) with flakes enabled
+- Git installed and configured
+- A GitHub account
+- Familiarity with Go (for code contributions)
+
+### Development Setup
+
+1. **Fork the repository** on GitHub
+
+2. **Clone your fork**:
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/control-plane.git
+   cd control-plane
+   ```
+
+3. **Add upstream remote**:
+   ```bash
+   git remote add upstream https://github.com/narvanalabs/control-plane.git
+   ```
+
+4. **Enter the development shell**:
+   ```bash
+   nix develop
+   ```
+
+5. **Run migrations**:
+   ```bash
+   make migrate-up
+   ```
+
+6. **Start services**:
+   ```bash
+   make dev-all
+   ```
+
+See the [Development Setup](/docs/developer-guide/development-setup) guide for detailed instructions.
+
+## Contribution Workflow
+
+### 1. Find or Create an Issue
+
+- Check existing issues for something to work on
+- For new features, create an issue first to discuss
+- Comment on the issue to let others know you're working on it
+
+### 2. Create a Feature Branch
+
+```bash
+# Update your main branch
+git checkout main
+git pull upstream main
+
+# Create a feature branch
+git checkout -b feature/your-feature-name
+```
+
+**Branch Naming Conventions**:
+- `feature/` - New features
+- `fix/` - Bug fixes
+- `docs/` - Documentation changes
+- `refactor/` - Code refactoring
+- `test/` - Test additions or improvements
+
+### 3. Make Your Changes
+
+- Write clean, readable code
+- Follow the [coding standards](#coding-standards)
+- Add tests for new functionality
+- Update documentation as needed
+
+### 4. Commit Your Changes
+
+**Commit Message Format**:
+```
+<type>(<scope>): <subject>
+
+<body>
+
+<footer>
+```
+
+**Types**:
+- `feat`: New feature
+- `fix`: Bug fix
+- `docs`: Documentation changes
+- `style`: Code style changes (formatting, etc.)
+- `refactor`: Code refactoring
+- `test`: Test additions or improvements
+- `chore`: Build process or auxiliary tool changes
+
+**Example**:
+```bash
+git commit -m "feat(scheduler): add cache locality optimization
+
+Implement cache-aware node selection to prefer nodes that already
+have the deployment artifact cached. This reduces deployment time
+and network usage.
+
+Closes #123"
+```
+
+### 5. Push and Create Pull Request
+
+```bash
+# Push to your fork
+git push origin feature/your-feature-name
+```
+
+Then create a Pull Request on GitHub.
+
+## Pull Request Guidelines
+
+### PR Title
+
+Use the same format as commit messages:
+```
+feat(scheduler): add cache locality optimization
+```
+
+### PR Description
+
+Include:
+
+**What**: Describe the changes made
+
+**Why**: Explain the motivation for the changes
+
+**How**: Describe the approach taken
+
+**Testing**: Describe how you tested the changes
+
+**Screenshots**: Include for UI changes
+
+**Related Issues**: Link to related issues
+
+**Example**:
+```markdown
+## What
+Adds cache locality optimization to the scheduler.
+
+## Why
+Deployments are faster when the artifact is already cached on the node.
+
+## How
+- Modified node selection to check for cached artifacts
+- Added cache hit bonus to scoring algorithm
+- Updated tests to verify cache preference
+
+## Testing
+- Added property-based tests for cache locality
+- Verified with manual testing using multiple nodes
+- All existing tests pass
+
+## Related Issues
+Closes #123
+```
+
+### Before Submitting
+
+**Checklist**:
+- [ ] Code follows style guidelines
+- [ ] Tests added for new functionality
+- [ ] All tests pass (`make test`)
+- [ ] Linter passes (`make lint`)
+- [ ] Documentation updated
+- [ ] Commit messages follow conventions
+- [ ] PR description is complete
+
+### Review Process
+
+1. **Automated Checks**: CI runs tests and linting
+2. **Code Review**: Maintainers review your code
+3. **Address Feedback**: Make requested changes
+4. **Approval**: At least one maintainer approval required
+5. **Merge**: Maintainer merges your PR
+
+<Aside type='tip'>
+Be responsive to feedback and keep your PR up to date with the main branch.
+</Aside>
+
+## Coding Standards
+
+### Go Style Guide
+
+Follow [Effective Go](https://go.dev/doc/effective_go) and these additional guidelines:
+
+**Formatting**:
+- Use `gofmt` (automatic in Nix shell)
+- Use `goimports` for import organization
+- Line length: aim for 100 characters, max 120
+
+**Naming**:
+- Use `camelCase` for unexported names
+- Use `PascalCase` for exported names
+- Avoid stuttering: `auth.Service` not `auth.AuthService`
+- Use descriptive names: `userRepository` not `ur`
+
+**Functions**:
+- Keep functions focused and small
+- Return errors, don't panic
+- Use early returns to reduce nesting
+
+**Example**:
+```go
+// Good
+func (s *Service) GetUser(ctx context.Context, id string) (*User, error) {
+    if id == "" {
+        return nil, ErrInvalidID
+    }
+    
+    user, err := s.store.Users().Get(ctx, id)
+    if err != nil {
+        return nil, fmt.Errorf("failed to get user: %w", err)
+    }
+    
+    return user, nil
+}
+
+// Bad
+func (s *Service) GetUser(ctx context.Context, id string) (*User, error) {
+    if id != "" {
+        user, err := s.store.Users().Get(ctx, id)
+        if err == nil {
+            return user, nil
+        } else {
+            return nil, err
+        }
+    }
+    return nil, ErrInvalidID
+}
+```
+
+### Error Handling
+
+**Return Errors**:
+```go
+// Good
+if err != nil {
+    return fmt.Errorf("failed to process: %w", err)
+}
+
+// Bad
+if err != nil {
+    panic(err)
+}
+```
+
+**Wrap Errors with Context**:
+```go
+if err := s.store.Save(ctx, user); err != nil {
+    return fmt.Errorf("failed to save user %s: %w", user.ID, err)
+}
+```
+
+**Use Custom Error Types**:
+```go
+var (
+    ErrNotFound      = errors.New("not found")
+    ErrUnauthorized  = errors.New("unauthorized")
+    ErrInvalidInput  = errors.New("invalid input")
+)
+```
+
+### Comments
+
+**Package Comments**:
+```go
+// Package scheduler implements the deployment scheduling algorithm.
+// It selects optimal nodes for deployments based on health, capacity,
+// and cache locality.
+package scheduler
+```
+
+**Function Comments**:
+```go
+// CalculateCapacityScore calculates a capacity score for a node.
+// Higher scores indicate more available capacity.
+// The score is a weighted combination of CPU and memory availability.
+func CalculateCapacityScore(node *models.Node) float64 {
+    // ...
+}
+```
+
+**Inline Comments**:
+```go
+// Cache locality bonus (highest priority)
+if NodeHasClosure(node, deployment.Artifact) {
+    score += 100.0
+}
+```
+
+### Testing Standards
+
+**Unit Tests**:
+- Test file: `mypackage_test.go`
+- Test function: `TestFunctionName`
+- Use table-driven tests for multiple cases
+- Use `testify/assert` and `testify/require`
+
+**Property-Based Tests**:
+- Test file: `mypackage_property_test.go`
+- Test function: `TestPropertyName`
+- Run minimum 100 iterations
+- Include requirement annotations
+
+**Example Unit Test**:
+```go
+func TestCalculateCapacityScore(t *testing.T) {
+    tests := []struct {
+        name     string
+        node     *models.Node
+        expected float64
+    }{
+        {
+            name: "full capacity",
+            node: &models.Node{
+                Resources: &models.NodeResources{
+                    CPUAvailable:    64.0,
+                    MemoryAvailable: 256 << 30,
+                },
+            },
+            expected: 1.0,
+        },
+        {
+            name: "half capacity",
+            node: &models.Node{
+                Resources: &models.NodeResources{
+                    CPUAvailable:    32.0,
+                    MemoryAvailable: 128 << 30,
+                },
+            },
+            expected: 0.5,
+        },
+    }
+    
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            score := CalculateCapacityScore(tt.node)
+            assert.InDelta(t, tt.expected, score, 0.01)
+        })
+    }
+}
+```
+
+**Example Property Test**:
+```go
+// **Feature: scheduler, Property 1: Capacity score is normalized**
+// For any node, the capacity score should be between 0 and 1.
+// **Validates: Requirements 4.2**
+func TestCapacityScoreNormalized(t *testing.T) {
+    properties := gopter.NewProperties(gopter.DefaultTestParameters())
+    
+    properties.Property("score is between 0 and 1", prop.ForAll(
+        func(node *models.Node) bool {
+            score := CalculateCapacityScore(node)
+            return score >= 0.0 && score <= 1.0
+        },
+        genNode(),
+    ))
+    
+    properties.TestingRun(t)
+}
+```
+
+## Documentation
+
+### Code Documentation
+
+- Document all exported functions, types, and constants
+- Use complete sentences
+- Include examples for complex functions
+
+### User Documentation
+
+Documentation lives in the `docs/` directory:
+
+```
+docs/
+├── getting-started/
+├── user-guide/
+├── developer-guide/
+└── api/
+```
+
+**Adding Documentation**:
+1. Create a new `.mdx` file in the appropriate directory
+2. Add frontmatter with title, description, category
+3. Write clear, concise content
+4. Include code examples
+5. Add diagrams where helpful
+
+## Database Migrations
+
+### Creating Migrations
+
+```bash
+# Create a new migration
+make migrate-create NAME=add_user_roles
+
+# This creates:
+# migrations/YYYYMMDDHHMMSS_add_user_roles.up.sql
+# migrations/YYYYMMDDHHMMSS_add_user_roles.down.sql
+```
+
+### Migration Guidelines
+
+**Up Migration** (`*.up.sql`):
+```sql
+-- Add new column
+ALTER TABLE users ADD COLUMN role VARCHAR(50) NOT NULL DEFAULT 'member';
+
+-- Create index
+CREATE INDEX idx_users_role ON users(role);
+```
+
+**Down Migration** (`*.down.sql`):
+```sql
+-- Remove index
+DROP INDEX IF EXISTS idx_users_role;
+
+-- Remove column
+ALTER TABLE users DROP COLUMN IF EXISTS role;
+```
+
+**Best Practices**:
+- Make migrations idempotent when possible
+- Use `IF EXISTS` and `IF NOT EXISTS`
+- Add appropriate indexes
+- Test both up and down migrations
+- Keep migrations focused and small
+
+## Protocol Buffers
+
+### Modifying Proto Files
+
+1. **Edit the `.proto` file**:
+   ```protobuf
+   message NewMessage {
+       string field = 1;
+   }
+   ```
+
+2. **Regenerate Go code**:
+   ```bash
+   make proto
+   ```
+
+3. **Update both control-plane and node-agent** if the proto is shared
+
+### Proto Guidelines
+
+- Use semantic versioning for breaking changes
+- Add new fields with new field numbers
+- Don't reuse field numbers
+- Document all messages and fields
+- Use appropriate types (string, int32, int64, etc.)
+
+## Review Guidelines
+
+### For Contributors
+
+**Responding to Feedback**:
+- Be open to suggestions
+- Ask questions if feedback is unclear
+- Make requested changes promptly
+- Push updates to the same branch
+
+**Updating Your PR**:
+```bash
+# Make changes
+git add .
+git commit -m "fix: address review feedback"
+git push origin feature/your-feature-name
+```
+
+### For Reviewers
+
+**What to Look For**:
+- Code correctness and logic
+- Test coverage
+- Performance implications
+- Security considerations
+- Code style and readability
+- Documentation completeness
+
+**Providing Feedback**:
+- Be constructive and respectful
+- Explain the reasoning behind suggestions
+- Distinguish between required changes and suggestions
+- Approve when ready, even if minor suggestions remain
+
+## Community Guidelines
+
+### Code of Conduct
+
+- Be respectful and inclusive
+- Welcome newcomers
+- Focus on constructive feedback
+- Assume good intentions
+- Report unacceptable behavior to maintainers
+
+### Communication
+
+**GitHub Issues**:
+- Use for bug reports and feature requests
+- Search existing issues first
+- Provide clear reproduction steps for bugs
+- Include relevant context and examples
+
+**Pull Requests**:
+- Use for code contributions
+- Keep discussions focused on the code
+- Be responsive to feedback
+
+**Discussions**:
+- Use for questions and general discussion
+- Share ideas and proposals
+- Help other community members
+
+## Getting Help
+
+**Resources**:
+- [Documentation](/docs)
+- [GitHub Issues](https://github.com/narvanalabs/control-plane/issues)
+- [GitHub Discussions](https://github.com/narvanalabs/control-plane/discussions)
+
+**Questions**:
+- Check existing documentation first
+- Search closed issues for similar questions
+- Open a discussion for general questions
+- Open an issue for bugs or feature requests
+
+## Recognition
+
+Contributors are recognized in:
+- GitHub contributors list
+- Release notes for significant contributions
+- Project README
+
+Thank you for contributing to Narvana! Your contributions help make the project better for everyone.

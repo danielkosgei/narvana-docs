@@ -1,0 +1,140 @@
+---
+import { Font } from 'astro:assets'
+
+import { prod } from 'astro-pure/server'
+import type { SiteMeta } from 'astro-pure/types'
+import config from 'virtual:config'
+
+type Props = SiteMeta & {
+  keywords?: string[]
+}
+
+const { articleDate, description, ogImage, title, keywords } = Astro.props
+
+const siteTitle = `${title} ${config.titleDelimiter} ${config.title}`
+const canonicalURL = new URL(Astro.url.pathname, Astro.site)
+const socialImageURL = new URL(ogImage ? ogImage : config.socialCard, Astro.url).href
+
+// Default keywords for Narvana
+const defaultKeywords = [
+  'Narvana',
+  'PaaS',
+  'Platform as a Service',
+  'Nix',
+  'Podman',
+  'self-hosted',
+  'deployment',
+  'containers',
+  'gRPC',
+  'Go',
+  'reproducible builds'
+]
+const metaKeywords = keywords && keywords.length > 0 ? keywords : defaultKeywords
+---
+
+<meta charset='utf-8' />
+<meta content='width=device-width, initial-scale=1.0, shrink-to-fit=no, viewport-fit=cover' name='viewport' />
+<meta content='IE=edge' http-equiv='X-UA-Compatible' />
+<title>{siteTitle}</title>
+
+{/* Icons / Favicon */}
+<link rel='icon' type={config.favicon.type} href={config.favicon.href} />
+<link rel='shortcut icon' type={config.favicon.type} href={config.favicon.href} />
+<link rel='icon' type='image/png' sizes='32x32' href='/favicon/favicon-32x32.png' />
+<link rel='icon' type='image/png' sizes='16x16' href='/favicon/favicon-16x16.png' />
+<link rel='apple-touch-icon' sizes='180x180' href='/favicon/apple-touch-icon.png' />
+<link rel='manifest' href='/favicon/site.webmanifest' />
+
+{/* Font preloads */}
+<Font cssVariable='--font-satoshi' preload={[{ subset: 'latin', style: 'normal' }]} />
+<style>
+  body {
+    font-family: var(--font-satoshi);
+  }
+</style>
+
+{/* Canonical URL */}
+<link rel='canonical' href={canonicalURL} />
+
+{/* Primary Meta Tags */}
+<meta content={siteTitle} name='title' />
+<meta content={description} name='description' />
+<meta content={config.author} name='author' />
+<meta content={metaKeywords.join(', ')} name='keywords' />
+
+{/* Theme Color */}
+<meta name='theme-color' content='#659EB9' media='(prefers-color-scheme: light)' />
+<meta name='theme-color' content='#0f172a' media='(prefers-color-scheme: dark)' />
+<meta name='color-scheme' content='light dark' />
+
+{/* Open Graph / Facebook */}
+<meta content={articleDate ? 'article' : 'website'} property='og:type' />
+<meta content={title} property='og:title' />
+<meta content={description} property='og:description' />
+<meta content={canonicalURL} property='og:url' />
+<meta content={config.title} property='og:site_name' />
+<meta content={config.locale.attrs} property='og:locale' />
+<meta content={socialImageURL} property='og:image' />
+<meta content='image/png' property='og:image:type' />
+<meta content='1200' property='og:image:width' />
+<meta content='630' property='og:image:height' />
+<meta content={`${title} - ${config.title}`} property='og:image:alt' />
+{
+  articleDate && (
+    <>
+      <meta content={config.author} property='article:author' />
+      <meta content={articleDate} property='article:published_time' />
+      <meta content='Technology' property='article:section' />
+      {metaKeywords.slice(0, 5).map((keyword) => (
+        <meta content={keyword} property='article:tag' />
+      ))}
+    </>
+  )
+}
+
+{/* Twitter */}
+<meta content='summary_large_image' property='twitter:card' />
+<meta content={canonicalURL} property='twitter:url' />
+<meta content={title} property='twitter:title' />
+<meta content={description} property='twitter:description' />
+<meta content={socialImageURL} property='twitter:image' />
+<meta content={`${title} - ${config.title}`} property='twitter:image:alt' />
+<meta content={config.title} property='twitter:site' />
+<meta content={config.author} property='twitter:creator' />
+<meta content='app' property='twitter:app:name:iphone' />
+<meta content='app' property='twitter:app:name:ipad' />
+<meta content='app' property='twitter:app:name:googleplay' />
+
+{/* Additional SEO Meta Tags */}
+<meta content='index, follow' name='robots' />
+<meta content='index, follow' name='googlebot' />
+<meta content='index, follow' name='bingbot' />
+<meta content='7 days' name='revisit-after' />
+<meta content='Global' name='distribution' />
+<meta content='General' name='rating' />
+<meta content={config.locale.lang} name='language' />
+<meta content={config.locale.lang} http-equiv='content-language' />
+
+{/* Sitemap */}
+<link href='/sitemap-index.xml' rel='sitemap' />
+
+{/* RSS auto-discovery */}
+<link
+  rel='alternate'
+  type='application/rss+xml'
+  title={config.title}
+  href={`${Astro.site}rss.xml`}
+/>
+
+<meta content={Astro.generator} name='generator' />
+
+{
+  /* User script*/
+  prod && (
+    <script>
+      console.log( '%c Narvana Documentation %c https://github.com/narvanalabs/narvana-docs/',
+      'color:#fff;background:linear-gradient(90deg,#448bff,#44e9ff);padding:5px 0;',
+      'color:#000;background:linear-gradient(90deg,#44e9ff,#ffffff);padding:5px 10px 5px 0px;' )
+    </script>
+  )
+}

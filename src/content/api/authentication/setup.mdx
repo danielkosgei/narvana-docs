@@ -1,0 +1,175 @@
+---
+title: 'Setup Initial Admin'
+description: 'Initialize the Narvana system with the first admin user'
+endpoint: '/auth/setup'
+method: 'POST'
+auth: false
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/auth/setup"
+  description="Create the initial admin user for a fresh Narvana installation. This endpoint is only available when no users exist in the system."
+  auth={false}
+/>
+
+## Overview
+
+The setup endpoint initializes a fresh Narvana installation by creating the first admin user. This endpoint is only accessible when the system has no existing users and is automatically disabled after the first user is created.
+
+## Request Body
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "secure-password",
+  "name": "Admin User"
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `email` | string | Yes | Admin user email address (must be valid email format) |
+| `password` | string | Yes | Admin user password (minimum 8 characters) |
+| `name` | string | Yes | Admin user display name |
+
+## Response
+
+### Success Response (201 Created)
+
+```json
+{
+  "user": {
+    "id": "usr_abc123",
+    "email": "admin@example.com",
+    "name": "Admin User",
+    "role": "admin",
+    "createdAt": "2024-01-17T10:00:00Z"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "organization": {
+    "id": "org_xyz789",
+    "name": "Default Organization",
+    "createdAt": "2024-01-17T10:00:00Z"
+  }
+}
+```
+
+### Response Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `user.id` | string | Unique user identifier |
+| `user.email` | string | User email address |
+| `user.name` | string | User display name |
+| `user.role` | string | User role (always "admin" for setup) |
+| `user.createdAt` | string | ISO 8601 timestamp of user creation |
+| `token` | string | JWT authentication token |
+| `organization.id` | string | Default organization identifier |
+| `organization.name` | string | Default organization name |
+| `organization.createdAt` | string | ISO 8601 timestamp of organization creation |
+
+## Error Responses
+
+### 400 Bad Request - Validation Error
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request parameters",
+    "details": [
+      {
+        "field": "email",
+        "message": "Invalid email format"
+      }
+    ]
+  }
+}
+```
+
+### 409 Conflict - System Already Initialized
+
+```json
+{
+  "error": {
+    "code": "ALREADY_INITIALIZED",
+    "message": "System has already been initialized. Use /auth/register or /auth/login instead."
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -X POST http://localhost:8080/api/auth/setup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@example.com",
+    "password": "SecurePassword123!",
+    "name": "System Administrator"
+  }'
+```
+
+### JavaScript (fetch)
+
+```javascript
+const response = await fetch('http://localhost:8080/api/auth/setup', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    email: 'admin@example.com',
+    password: 'SecurePassword123!',
+    name: 'System Administrator'
+  })
+});
+
+const data = await response.json();
+console.log('Admin user created:', data.user);
+console.log('JWT token:', data.token);
+```
+
+### Python (requests)
+
+```python
+import requests
+
+response = requests.post(
+    'http://localhost:8080/api/auth/setup',
+    json={
+        'email': 'admin@example.com',
+        'password': 'SecurePassword123!',
+        'name': 'System Administrator'
+    }
+)
+
+data = response.json()
+print(f"Admin user created: {data['user']}")
+print(f"JWT token: {data['token']}")
+```
+
+## Notes
+
+- This endpoint is only available on a fresh installation with no existing users
+- After successful setup, this endpoint returns 409 Conflict for all subsequent requests
+- The created user automatically becomes an admin with full system privileges
+- A default organization is created and assigned to the admin user
+- The returned JWT token can be used immediately for authenticated requests
+- Password must meet minimum security requirements (8+ characters recommended)
+
+## Related Endpoints
+
+- [POST /auth/register](/api/authentication/register) - Register additional users
+- [POST /auth/login](/api/authentication/login) - Login existing users
+- [GET /auth/can-register](/api/authentication/can-register) - Check if registration is available
+

@@ -1,0 +1,367 @@
+---
+title: 'User Login'
+description: 'Authenticate a user and receive a JWT token'
+endpoint: '/auth/login'
+method: 'POST'
+auth: false
+order: 4
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/auth/login"
+  description="Authenticate a user with email and password, returning a JWT token for subsequent authenticated requests."
+  auth={false}
+/>
+
+## Overview
+
+The login endpoint authenticates users and provides a JWT (JSON Web Token) for accessing protected API endpoints. The token should be included in the `Authorization` header of subsequent requests.
+
+## Request Body
+
+```json
+{
+  "email": "user@example.com",
+  "password": "your-password"
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `email` | string | Yes | User email address |
+| `password` | string | Yes | User password |
+
+## Response
+
+### Success Response (200 OK)
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfZGVmNDU2IiwiZW1haWwiOiJ1c2VyQGV4YW1wbGUuY29tIiwicm9sZSI6InVzZXIiLCJleHAiOjE3MDU0OTI4MDB9.signature",
+  "user": {
+    "id": "usr_def456",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "role": "user",
+    "organizationID": "org_xyz789",
+    "createdAt": "2024-01-17T11:00:00Z",
+    "updatedAt": "2024-01-17T11:00:00Z"
+  }
+}
+```
+
+### Response Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `token` | string | JWT authentication token (valid for 24 hours) |
+| `user.id` | string | Unique user identifier |
+| `user.email` | string | User email address |
+| `user.name` | string | User display name |
+| `user.role` | string | User role (admin, user, etc.) |
+| `user.organizationID` | string | Organization the user belongs to |
+| `user.createdAt` | string | ISO 8601 timestamp of user creation |
+| `user.updatedAt` | string | ISO 8601 timestamp of last update |
+
+## Error Responses
+
+### 400 Bad Request - Missing Fields
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request parameters",
+    "details": [
+      {
+        "field": "email",
+        "message": "Email is required"
+      }
+    ]
+  }
+}
+```
+
+### 401 Unauthorized - Invalid Credentials
+
+```json
+{
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Invalid email or password"
+  }
+}
+```
+
+### 403 Forbidden - Account Disabled
+
+```json
+{
+  "error": {
+    "code": "ACCOUNT_DISABLED",
+    "message": "This account has been disabled. Please contact an administrator."
+  }
+}
+```
+
+### 429 Too Many Requests - Rate Limited
+
+```json
+{
+  "error": {
+    "code": "RATE_LIMIT_EXCEEDED",
+    "message": "Too many login attempts. Please try again in 15 minutes."
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "SecurePassword123!"
+  }'
+```
+
+### JavaScript (fetch)
+
+```javascript
+const response = await fetch('http://localhost:8080/api/auth/login', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    email: 'user@example.com',
+    password: 'SecurePassword123!'
+  })
+});
+
+if (response.ok) {
+  const data = await response.json();
+  console.log('Login successful!');
+  console.log('User:', data.user);
+  
+  // Store token for future requests
+  localStorage.setItem('authToken', data.token);
+  localStorage.setItem('userId', data.user.id);
+} else {
+  const error = await response.json();
+  console.error('Login failed:', error.error.message);
+}
+```
+
+### Python (requests)
+
+```python
+import requests
+
+response = requests.post(
+    'http://localhost:8080/api/auth/login',
+    json={
+        'email': 'user@example.com',
+        'password': 'SecurePassword123!'
+    }
+)
+
+if response.status_code == 200:
+    data = response.json()
+    print(f"Login successful! User: {data['user']['name']}")
+    token = data['token']
+    # Use token for authenticated requests
+else:
+    error = response.json()
+    print(f"Login failed: {error['error']['message']}")
+```
+
+### Using the Token
+
+After successful login, include the token in subsequent requests:
+
+```bash
+# Using the token in Authorization header
+curl -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  http://localhost:8080/api/v1/apps
+```
+
+```javascript
+// JavaScript example
+const token = localStorage.getItem('authToken');
+
+const response = await fetch('http://localhost:8080/api/v1/apps', {
+  headers: {
+    'Authorization': `Bearer ${token}`
+  }
+});
+```
+
+## Complete Login Flow Example
+
+```javascript
+class AuthService {
+  constructor(baseURL = 'http://localhost:8080/api') {
+    this.baseURL = baseURL;
+  }
+
+  async login(email, password) {
+    try {
+      const response = await fetch(`${this.baseURL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password })
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error.message);
+      }
+
+      const data = await response.json();
+      
+      // Store authentication data
+      this.setToken(data.token);
+      this.setUser(data.user);
+      
+      return data;
+    } catch (error) {
+      console.error('Login error:', error);
+      throw error;
+    }
+  }
+
+  setToken(token) {
+    localStorage.setItem('authToken', token);
+  }
+
+  setUser(user) {
+    localStorage.setItem('user', JSON.stringify(user));
+  }
+
+  getToken() {
+    return localStorage.getItem('authToken');
+  }
+
+  getUser() {
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
+  }
+
+  logout() {
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('user');
+  }
+
+  isAuthenticated() {
+    return !!this.getToken();
+  }
+
+  async makeAuthenticatedRequest(endpoint, options = {}) {
+    const token = this.getToken();
+    
+    if (!token) {
+      throw new Error('Not authenticated');
+    }
+
+    const response = await fetch(`${this.baseURL}${endpoint}`, {
+      ...options,
+      headers: {
+        ...options.headers,
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (response.status === 401) {
+      // Token expired or invalid
+      this.logout();
+      throw new Error('Session expired. Please login again.');
+    }
+
+    return response;
+  }
+}
+
+// Usage
+const auth = new AuthService();
+
+try {
+  const result = await auth.login('user@example.com', 'SecurePassword123!');
+  console.log('Logged in as:', result.user.name);
+  
+  // Make authenticated request
+  const appsResponse = await auth.makeAuthenticatedRequest('/v1/apps');
+  const apps = await appsResponse.json();
+  console.log('User apps:', apps);
+} catch (error) {
+  console.error('Authentication error:', error.message);
+}
+```
+
+## Token Information
+
+### Token Expiration
+
+- JWT tokens are valid for **24 hours** from issuance
+- After expiration, users must login again to obtain a new token
+- Expired tokens will result in 401 Unauthorized responses
+
+### Token Claims
+
+The JWT token contains the following claims:
+
+```json
+{
+  "sub": "usr_def456",
+  "email": "user@example.com",
+  "role": "user",
+  "organizationID": "org_xyz789",
+  "exp": 1705492800,
+  "iat": 1705406400
+}
+```
+
+| Claim | Description |
+|-------|-------------|
+| `sub` | Subject (user ID) |
+| `email` | User email address |
+| `role` | User role |
+| `organizationID` | User's organization |
+| `exp` | Expiration timestamp (Unix) |
+| `iat` | Issued at timestamp (Unix) |
+
+## Security Best Practices
+
+1. **Store tokens securely**: Use httpOnly cookies or secure storage mechanisms
+2. **Never expose tokens**: Don't log tokens or include them in URLs
+3. **Implement token refresh**: Consider implementing a refresh token mechanism for long-lived sessions
+4. **Use HTTPS**: Always use HTTPS in production to prevent token interception
+5. **Handle expiration**: Implement proper token expiration handling and re-authentication flows
+6. **Rate limiting**: Be aware of login rate limits (5 attempts per 15 minutes per IP)
+
+## Notes
+
+- Email addresses are case-insensitive
+- Failed login attempts are rate-limited to prevent brute force attacks
+- After 5 failed attempts, the IP address is temporarily blocked for 15 minutes
+- Tokens are stateless and cannot be revoked (logout is client-side only)
+- For API integrations, consider using API keys instead of JWT tokens
+
+## Related Endpoints
+
+- [POST /auth/register](/api/authentication/register) - Register a new account
+- [POST /auth/setup](/api/authentication/setup) - Initial system setup
+- [GET /v1/user/profile](/api/users/profile) - Get current user profile
+- [PATCH /v1/user/profile](/api/users/update-profile) - Update user profile
+

@@ -1,0 +1,807 @@
+---
+title: 'Node Operations'
+description: 'Monitoring, troubleshooting, and maintaining Narvana Node Agents in production'
+category: 'node-agent'
+order: 5
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## Overview
+
+This guide covers day-to-day operations for managing Narvana Node Agents, including monitoring, log access, troubleshooting common issues, and maintenance tasks.
+
+## Monitoring
+
+### Service Status
+
+Check if the node agent service is running:
+
+```bash
+sudo systemctl status narvana-node-agent
+```
+
+Expected output for a healthy node:
+```
+● narvana-node-agent.service - Narvana Node Agent
+     Loaded: loaded (/etc/systemd/system/narvana-node-agent.service; enabled)
+     Active: active (running) since Fri 2025-01-17 10:00:00 UTC; 2h 30min ago
+   Main PID: 12345 (node-agent)
+      Tasks: 15 (limit: 4915)
+     Memory: 85.2M
+        CPU: 2min 15s
+```
+
+### Health Checks
+
+The node agent exposes health check endpoints:
+
+#### Liveness Check
+
+Verifies the agent process is running:
+
+```bash
+curl http://localhost:8080/healthz
+```
+
+Response:
+```json
+{
+  "status": "ok",
+  "timestamp": "2025-01-17T12:30:00Z"
+}
+```
+
+#### Readiness Check
+
+Verifies the agent can accept deployments:
+
+```bash
+curl http://localhost:8080/ready
+```
+
+Response:
+```json
+{
+  "status": "ready",
+  "checks": {
+    "podman": "ok",
+    "nix": "ok",
+    "disk": "ok",
+    "control_plane": "ok"
+  },
+  "timestamp": "2025-01-17T12:30:00Z"
+}
+```
+
+<Aside type='note'>
+A node is "ready" only when all checks pass. If any check fails, the node won't accept new deployments.
+</Aside>
+
+### Metrics
+
+The node agent exposes Prometheus metrics on port 9090 (configurable):
+
+```bash
+curl http://localhost:9090/metrics
+```
+
+#### Key Metrics
+
+**Node Metrics**:
+```
+# CPU usage
+node_cpu_usage_percent 45.2
+
+# Memory usage
+node_memory_usage_bytes 8589934592
+node_memory_total_bytes 17179869184
+
+# Disk usage
+node_disk_usage_bytes 107374182400
+node_disk_total_bytes 536870912000
+
+# Container count
+node_containers_total 15
+node_containers_running 12
+node_containers_stopped 3
+```
+
+**Deployment Metrics**:
+```
+# Deployment success rate
+deployments_success_total 145
+deployments_failed_total 5
+deployments_success_rate 0.967
+
+# Deployment duration
+deployment_duration_seconds_bucket{le="10"} 50
+deployment_duration_seconds_bucket{le="30"} 120
+deployment_duration_seconds_bucket{le="60"} 145
+```
+
+**Container Metrics**:
+```
+# Per-container CPU
+container_cpu_usage_percent{container="web-abc123"} 12.5
+
+# Per-container memory
+container_memory_usage_bytes{container="web-abc123"} 536870912
+
+# Per-container network
+container_network_rx_bytes{container="web-abc123"} 1073741824
+container_network_tx_bytes{container="web-abc123"} 536870912
+```
+
+### Prometheus Integration
+
+Add the node agent to your Prometheus configuration:
+
+```yaml
+scrape_configs:
+  - job_name: 'narvana-nodes'
+    static_configs:
+      - targets:
+          - 'node-01:9090'
+          - 'node-02:9090'
+          - 'node-03:9090'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+```
+
+### Grafana Dashboards
+
+Import the Narvana Node Agent dashboard:
+
+1. Download dashboard JSON from https://grafana.com/dashboards/narvana-node
+2. Import into Grafana
+3. Select your Prometheus datasource
+4. View node metrics
+
+Key panels:
+- Node health status
+- CPU and memory usage
+- Container count and status
+- Deployment success rate
+- Network I/O
+- Disk usage
+
+## Log Access
+
+### Service Logs
+
+View node agent logs using journalctl:
+
+```bash
+# View recent logs
+sudo journalctl -u narvana-node-agent -n 100
+
+# Follow logs in real-time
+sudo journalctl -u narvana-node-agent -f
+
+# View logs from specific time
+sudo journalctl -u narvana-node-agent --since "2025-01-17 10:00:00"
+
+# View logs with specific priority
+sudo journalctl -u narvana-node-agent -p err
+
+# Export logs to file
+sudo journalctl -u narvana-node-agent > node-agent.log
+```
+
+### Log Format
+
+Logs are structured JSON by default:
+
+```json
+{
+  "level": "info",
+  "timestamp": "2025-01-17T12:30:00Z",
+  "msg": "Deployment started",
+  "deployment_id": "dep_abc123",
+  "service": "web",
+  "app": "myapp"
+}
+```
+
+### Log Levels
+
+- **debug**: Detailed debugging information
+- **info**: General informational messages
+- **warn**: Warning messages (non-critical issues)
+- **error**: Error messages (critical issues)
+
+### Container Logs
+
+View logs from deployed containers:
+
+#### Using Podman
+
+```bash
+# List containers
+podman ps
+
+# View container logs
+podman logs <container-id>
+
+# Follow container logs
+podman logs -f <container-id>
+
+# View last N lines
+podman logs --tail 100 <container-id>
+
+# View logs with timestamps
+podman logs -t <container-id>
+```
+
+#### Using Control Plane API
+
+```bash
+# Get deployment logs
+curl -X GET https://control-plane.example.com/v1/deployments/dep_abc123/logs \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Log Aggregation
+
+For centralized logging, configure log forwarding:
+
+#### Fluentd
+
+```yaml
+# /etc/fluent/fluent.conf
+<source>
+  @type systemd
+  tag narvana.node
+  path /var/log/journal
+  filters [{ "_SYSTEMD_UNIT": "narvana-node-agent.service" }]
+  <storage>
+    @type local
+    persistent true
+    path /var/log/fluentd-journald-narvana.pos
+  </storage>
+  <entry>
+    fields_strip_underscores true
+  </entry>
+</source>
+
+<match narvana.node>
+  @type elasticsearch
+  host elasticsearch.example.com
+  port 9200
+  index_name narvana-nodes
+  type_name _doc
+</match>
+```
+
+#### Loki
+
+```yaml
+# /etc/promtail/config.yml
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki.example.com:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: narvana-node
+    journal:
+      max_age: 12h
+      labels:
+        job: narvana-node
+    relabel_configs:
+      - source_labels: ['__journal__systemd_unit']
+        target_label: 'unit'
+```
+
+## Troubleshooting
+
+### Common Issues
+
+#### Node Not Connecting to Control Plane
+
+**Symptoms**:
+- Node shows as "offline" in control plane
+- Logs show connection errors
+- Deployments not reaching node
+
+**Diagnosis**:
+
+```bash
+# Check service status
+sudo systemctl status narvana-node-agent
+
+# Check logs for connection errors
+sudo journalctl -u narvana-node-agent -n 100 | grep -i "connection\|error"
+
+# Test network connectivity
+ping control-plane.example.com
+telnet control-plane.example.com 50051
+
+# Check TLS certificates
+openssl x509 -in /etc/narvana/certs/node.crt -text -noout
+openssl verify -CAfile /etc/narvana/certs/ca.crt /etc/narvana/certs/node.crt
+```
+
+**Solutions**:
+
+1. **Network issues**: Check firewall rules, DNS resolution
+2. **Certificate issues**: Regenerate certificates, check expiration
+3. **Configuration issues**: Verify control plane URL in config
+4. **Service issues**: Restart the node agent service
+
+```bash
+# Restart service
+sudo systemctl restart narvana-node-agent
+
+# Check status
+sudo systemctl status narvana-node-agent
+```
+
+#### Deployment Failures
+
+**Symptoms**:
+- Deployments fail to start
+- Containers exit immediately
+- Error messages in logs
+
+**Diagnosis**:
+
+```bash
+# Check recent deployment logs
+sudo journalctl -u narvana-node-agent -n 200 | grep -i "deployment\|error"
+
+# List containers
+podman ps -a
+
+# Check container logs
+podman logs <container-id>
+
+# Inspect container
+podman inspect <container-id>
+```
+
+**Common Causes**:
+
+1. **Image pull failures**:
+```bash
+# Test image pull manually
+podman pull ghcr.io/myorg/myapp:v1.0.0
+
+# Check registry authentication
+podman login ghcr.io
+```
+
+2. **Resource constraints**:
+```bash
+# Check available resources
+free -h
+df -h
+```
+
+3. **Port conflicts**:
+```bash
+# Check port usage
+sudo netstat -tulpn | grep <port>
+```
+
+4. **Configuration errors**:
+```bash
+# Check environment variables
+podman inspect <container-id> | jq '.Config.Env'
+```
+
+#### High Resource Usage
+
+**Symptoms**:
+- High CPU or memory usage
+- Slow deployments
+- System unresponsive
+
+**Diagnosis**:
+
+```bash
+# Check system resources
+top
+htop
+
+# Check container resources
+podman stats
+
+# Check disk usage
+df -h
+du -sh /var/lib/containers/*
+du -sh /nix/store
+```
+
+**Solutions**:
+
+1. **Limit container resources**:
+```yaml
+# In service configuration
+resources:
+  cpu_cores: 2
+  memory_gb: 4
+```
+
+2. **Clean up old containers**:
+```bash
+# Remove stopped containers
+podman container prune
+
+# Remove unused images
+podman image prune -a
+```
+
+3. **Run Nix garbage collection**:
+```bash
+# Manual GC
+nix-collect-garbage -d
+
+# Check freed space
+df -h /nix/store
+```
+
+#### Disk Space Issues
+
+**Symptoms**:
+- Deployments fail with "no space left on device"
+- Node marked as unhealthy
+- Logs show disk errors
+
+**Diagnosis**:
+
+```bash
+# Check disk usage
+df -h
+
+# Find large directories
+du -sh /var/lib/containers/*
+du -sh /nix/store
+
+# Check inode usage
+df -i
+```
+
+**Solutions**:
+
+1. **Clean up containers**:
+```bash
+# Remove stopped containers
+podman container prune
+
+# Remove unused images
+podman image prune -a
+
+# Remove unused volumes
+podman volume prune
+```
+
+2. **Clean up Nix store**:
+```bash
+# Run garbage collection
+nix-collect-garbage -d
+
+# Remove old generations
+nix-env --delete-generations old
+```
+
+3. **Configure automatic cleanup**:
+```yaml
+# In node agent config
+nix:
+  gc:
+    enabled: true
+    threshold_percent: 80
+    min_free_gb: 20
+```
+
+### Debug Mode
+
+Enable debug logging for detailed troubleshooting:
+
+```bash
+# Temporary (until restart)
+sudo systemctl kill -s SIGUSR1 narvana-node-agent
+
+# Permanent (edit config)
+sudo nano /etc/narvana/node-agent.yaml
+```
+
+```yaml
+logging:
+  level: "debug"
+```
+
+```bash
+# Restart service
+sudo systemctl restart narvana-node-agent
+
+# View debug logs
+sudo journalctl -u narvana-node-agent -f
+```
+
+<Aside type='caution'>
+Debug mode generates a lot of logs. Use it only for troubleshooting and disable it afterwards.
+</Aside>
+
+### Performance Profiling
+
+Enable pprof for performance analysis:
+
+```yaml
+# In node agent config
+development:
+  pprof:
+    enabled: true
+    port: 6060
+```
+
+Access profiling endpoints:
+
+```bash
+# CPU profile
+curl http://localhost:6060/debug/pprof/profile?seconds=30 > cpu.prof
+
+# Memory profile
+curl http://localhost:6060/debug/pprof/heap > mem.prof
+
+# Goroutine profile
+curl http://localhost:6060/debug/pprof/goroutine > goroutine.prof
+
+# Analyze with pprof
+go tool pprof cpu.prof
+```
+
+## Maintenance
+
+### Regular Maintenance Tasks
+
+#### Daily
+
+- Monitor node health status
+- Check deployment success rate
+- Review error logs
+- Monitor disk usage
+
+#### Weekly
+
+- Review resource usage trends
+- Clean up old containers
+- Check for agent updates
+- Verify backup integrity
+
+#### Monthly
+
+- Run Nix garbage collection
+- Review and update configuration
+- Audit security settings
+- Update TLS certificates (if needed)
+
+### Backup and Recovery
+
+#### Backup Node Configuration
+
+```bash
+# Backup configuration
+sudo tar -czf narvana-node-backup-$(date +%Y%m%d).tar.gz \
+  /etc/narvana \
+  /var/lib/narvana
+
+# Copy to backup location
+scp narvana-node-backup-*.tar.gz backup-server:/backups/
+```
+
+#### Restore Configuration
+
+```bash
+# Stop service
+sudo systemctl stop narvana-node-agent
+
+# Restore files
+sudo tar -xzf narvana-node-backup-20250117.tar.gz -C /
+
+# Start service
+sudo systemctl start narvana-node-agent
+```
+
+### Updates and Upgrades
+
+#### Update Node Agent
+
+```bash
+# Download new version
+curl -L https://github.com/narvanalabs/node-agent/releases/latest/download/node-agent-linux-amd64 \
+  -o node-agent
+
+# Stop service
+sudo systemctl stop narvana-node-agent
+
+# Backup current binary
+sudo cp /usr/local/bin/node-agent /usr/local/bin/node-agent.backup
+
+# Replace binary
+sudo mv node-agent /usr/local/bin/
+sudo chmod +x /usr/local/bin/node-agent
+
+# Start service
+sudo systemctl start narvana-node-agent
+
+# Verify
+sudo systemctl status narvana-node-agent
+node-agent --version
+```
+
+#### Update Dependencies
+
+```bash
+# Update Podman
+sudo apt-get update
+sudo apt-get upgrade podman
+
+# Update Nix
+nix upgrade-nix
+
+# Verify versions
+podman --version
+nix --version
+```
+
+### Decommissioning a Node
+
+To safely remove a node from the cluster:
+
+1. **Drain the node** (stop accepting new deployments):
+```bash
+# Via control plane API
+curl -X POST https://control-plane.example.com/v1/nodes/node-01/drain \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+2. **Wait for deployments to finish**:
+```bash
+# Check running containers
+podman ps
+```
+
+3. **Stop the service**:
+```bash
+sudo systemctl stop narvana-node-agent
+sudo systemctl disable narvana-node-agent
+```
+
+4. **Unregister from control plane**:
+```bash
+curl -X DELETE https://control-plane.example.com/v1/nodes/node-01 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+5. **Clean up** (optional):
+```bash
+# Remove containers
+podman container prune -f
+podman image prune -a -f
+
+# Remove configuration
+sudo rm -rf /etc/narvana
+sudo rm -rf /var/lib/narvana
+```
+
+## Best Practices
+
+### Monitoring
+
+- Set up alerts for node health status
+- Monitor resource usage trends
+- Track deployment success rates
+- Set up log aggregation
+- Use Grafana dashboards for visualization
+
+### Logging
+
+- Use structured logging (JSON format)
+- Set appropriate log levels (info in production)
+- Configure log rotation
+- Aggregate logs centrally
+- Retain logs for compliance requirements
+
+### Security
+
+- Keep node agent updated
+- Rotate TLS certificates regularly
+- Monitor for security vulnerabilities
+- Use least privilege principles
+- Audit access logs
+
+### Performance
+
+- Monitor resource usage
+- Set appropriate resource limits
+- Enable garbage collection
+- Use binary caches
+- Optimize container images
+
+### Reliability
+
+- Configure automatic restarts
+- Set up health checks
+- Monitor disk space
+- Plan for capacity
+- Test disaster recovery
+
+## Troubleshooting Checklist
+
+When issues occur, follow this checklist:
+
+1. **Check service status**:
+   ```bash
+   sudo systemctl status narvana-node-agent
+   ```
+
+2. **Review recent logs**:
+   ```bash
+   sudo journalctl -u narvana-node-agent -n 100
+   ```
+
+3. **Check health endpoints**:
+   ```bash
+   curl http://localhost:8080/healthz
+   curl http://localhost:8080/ready
+   ```
+
+4. **Verify connectivity**:
+   ```bash
+   ping control-plane.example.com
+   telnet control-plane.example.com 50051
+   ```
+
+5. **Check resources**:
+   ```bash
+   free -h
+   df -h
+   ```
+
+6. **Test dependencies**:
+   ```bash
+   podman info
+   nix-store --version
+   ```
+
+7. **Review configuration**:
+   ```bash
+   cat /etc/narvana/node-agent.yaml
+   ```
+
+8. **Check certificates**:
+   ```bash
+   openssl x509 -in /etc/narvana/certs/node.crt -text -noout
+   ```
+
+## Getting Help
+
+If you're still experiencing issues:
+
+1. **Check documentation**: Review the [troubleshooting guide](/docs/user-guide/troubleshooting)
+2. **Search issues**: Look for similar issues on GitHub
+3. **Ask community**: Post in the discussion forum
+4. **File issue**: Create a detailed issue report with:
+   - Node agent version
+   - Operating system and version
+   - Configuration (sanitized)
+   - Relevant logs
+   - Steps to reproduce
+
+## Next Steps
+
+- [Review User Guide](/docs/user-guide/troubleshooting) - General troubleshooting tips
+- [Optimize Resource Usage](/docs/user-guide/resource-management) - Resource management best practices
+- [Secure Your Deployment](/docs/user-guide/secrets-management) - Security best practices
+

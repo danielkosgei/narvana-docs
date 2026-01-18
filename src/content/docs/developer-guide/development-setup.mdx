@@ -1,0 +1,596 @@
+---
+title: 'Development Setup'
+description: 'Set up your Nix development environment for contributing to Narvana'
+category: 'developer-guide'
+order: 2
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## Prerequisites
+
+Before setting up the development environment, ensure you have the following installed:
+
+### Required Software
+
+**Nix Package Manager (2.18+)**:
+- Install from [nixos.org](https://nixos.org/download.html)
+- Enable flakes and nix-command features
+
+**Git**:
+- For cloning repositories
+- Any recent version works
+
+**Text Editor/IDE**:
+- VS Code with Go extension (recommended)
+- GoLand
+- Vim/Neovim with gopls
+
+### System Requirements
+
+- **OS**: Linux or macOS (Windows via WSL2)
+- **RAM**: 8GB minimum, 16GB recommended
+- **Disk**: 20GB free space for builds and caches
+- **CPU**: Multi-core recommended for parallel builds
+
+## Installing Nix
+
+If you don't have Nix installed, use the official installer:
+
+```bash
+# Install Nix with flakes enabled
+sh <(curl -L https://nixos.org/nix/install) --daemon
+
+# Enable flakes (if not already enabled)
+mkdir -p ~/.config/nix
+echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
+```
+
+<Aside type='tip'>
+The `--daemon` flag installs Nix in multi-user mode, which is recommended for better security and performance.
+</Aside>
+
+### Verify Installation
+
+```bash
+# Check Nix version
+nix --version
+# Should show: nix (Nix) 2.18.0 or higher
+
+# Test flakes
+nix flake show github:NixOS/nixpkgs
+```
+
+## Cloning the Repositories
+
+Narvana consists of two main repositories:
+
+```bash
+# Create a workspace directory
+mkdir -p ~/narvana
+cd ~/narvana
+
+# Clone control plane
+git clone https://github.com/narvanalabs/control-plane.git
+cd control-plane
+
+# Clone node agent (optional, for node development)
+cd ~/narvana
+git clone https://github.com/narvanalabs/node-agent.git
+```
+
+## Control Plane Development Environment
+
+### Understanding flake.nix
+
+The `flake.nix` file defines the development environment with all necessary dependencies:
+
+```nix
+{
+  description = "Narvana Control Plane development environment";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
+    templ.url = "github:a-h/templ";
+  };
+
+  outputs = { self, nixpkgs, flake-utils, templ }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+        templPkg = templ.packages.${system}.templ;
+      in
+      {
+        devShells.default = pkgs.mkShell {
+          buildInputs = with pkgs; [
+            go                  # Go compiler and toolchain
+            gopls               # Go language server
+            golangci-lint       # Linter
+            postgresql_15       # Database
+            protobuf            # Protocol buffers compiler
+            protoc-gen-go       # Go protobuf plugin
+            protoc-gen-go-grpc  # Go gRPC plugin
+            overmind            # Process manager
+            tmux                # Required by overmind
+            caddy               # Reverse proxy
+            attic-server        # Binary cache server
+            attic-client        # Binary cache client
+            templPkg            # Template engine
+            tailwindcss_4       # CSS framework
+            go-task             # Task runner
+            air                 # Live reload
+            act                 # GitHub Actions locally
+          ];
+
+          shellHook = ''
+            # Environment setup happens here
+            # PostgreSQL initialization
+            # Database creation
+            # Welcome message
+          '';
+        };
+      });
+}
+```
+
+### Entering the Development Shell
+
+The development shell provides a reproducible environment with all dependencies:
+
+```bash
+cd ~/narvana/control-plane
+
+# Enter the development shell
+nix develop
+
+# This will:
+# 1. Download and build all dependencies
+# 2. Initialize PostgreSQL database
+# 3. Start PostgreSQL server
+# 4. Create test database
+# 5. Display welcome message
+```
+
+<Aside type='note'>
+The first time you run `nix develop`, it may take several minutes to download and build dependencies. Subsequent runs will be instant thanks to Nix caching.
+</Aside>
+
+### What's Included
+
+When you enter the development shell, you get:
+
+**Go Development**:
+- Go 1.24+ compiler
+- gopls language server for IDE integration
+- golangci-lint for code quality
+
+**Database**:
+- PostgreSQL 15 running locally
+- Database: `testdb`
+- User: `testuser`
+- Socket: `.pg-socket/` (no password needed)
+
+**Build Tools**:
+- protoc for compiling .proto files
+- templ for HTML template generation
+- Tailwind CSS for styling
+
+**Services**:
+- Attic binary cache server
+- Caddy reverse proxy
+- Overmind process manager
+
+**Environment Variables**:
+```bash
+PGDATA=".pg-data"
+PGHOST=".pg-socket"
+PGPORT="5432"
+PGDATABASE="testdb"
+PGUSER="testuser"
+DATABASE_URL="postgres://testuser@localhost:5432/testdb?host=.pg-socket"
+JWT_SECRET="dev-secret-key-minimum-32-characters-long"
+```
+
+## Running the Control Plane
+
+### Database Migrations
+
+Before running the application, apply database migrations:
+
+```bash
+# Inside the nix develop shell
+make migrate-up
+
+# Check migration status
+make db-status
+
+# Rollback if needed
+make migrate-down
+```
+
+### Starting Services
+
+You have several options for running services:
+
+**Option 1: Run All Services (Recommended)**
+
+```bash
+# Uses Overmind to run API, Worker, Web UI, and Attic
+make dev-all
+
+# Services will be available at:
+# - API: http://localhost:8080
+# - gRPC: localhost:9090
+# - Web UI: http://localhost:8090
+# - Attic: http://localhost:5000
+```
+
+**Option 2: Run Services Individually**
+
+```bash
+# Terminal 1: API Server
+make dev-api
+
+# Terminal 2: Build Worker
+make dev-worker
+
+# Terminal 3: Web UI
+make dev-web
+
+# Terminal 4: Attic Cache
+make dev-attic
+```
+
+**Option 3: Build and Run Manually**
+
+```bash
+# Build all binaries
+make build
+
+# Run API server
+./bin/api
+
+# Run worker (in another terminal)
+./bin/worker
+
+# Run web UI (in another terminal)
+./bin/web
+```
+
+### Verifying the Setup
+
+```bash
+# Check API health
+curl http://localhost:8080/health
+
+# Check if you can register
+curl http://localhost:8080/auth/can-register
+
+# Register first user
+curl -X POST http://localhost:8080/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "dev@example.com",
+    "password": "devpassword123"
+  }'
+```
+
+## Node Agent Development Environment
+
+### Entering the Development Shell
+
+```bash
+cd ~/narvana/node-agent
+
+# Enter the development shell
+nix develop
+
+# The shell provides:
+# - Go toolchain
+# - protoc and plugins
+# - golangci-lint
+# - Attic client
+```
+
+### Running the Node Agent
+
+The node agent needs to connect to a running control plane:
+
+```bash
+# Set control plane address
+export AGENT_CONTROL_PLANE_ADDR="localhost:9090"
+export AGENT_NODE_ID="dev-node-1"
+
+# Run the agent
+make dev
+
+# Or build and run manually
+make build
+./bin/agent
+```
+
+<Aside type='caution'>
+Make sure the control plane is running before starting the node agent. The agent will attempt to connect via gRPC on port 9090.
+</Aside>
+
+## Development Workflow
+
+### Code Generation
+
+Narvana uses code generation for several components:
+
+**Protocol Buffers (gRPC)**:
+```bash
+# Generate Go code from .proto files
+make proto
+
+# This generates:
+# - api/proto/*.pb.go (message types)
+# - api/proto/*_grpc.pb.go (service stubs)
+```
+
+**Templ Templates (Web UI)**:
+```bash
+# Generate Go code from .templ files
+cd web
+templ generate
+
+# Or use the watcher for live reload
+templ generate --watch
+```
+
+### Running Tests
+
+```bash
+# Run all tests
+make test
+
+# Run only unit tests
+make test-unit
+
+# Run only property-based tests
+make test-property
+
+# Run tests with coverage
+go test -cover ./...
+
+# Run tests with verbose output
+go test -v ./...
+
+# Run specific package tests
+go test ./internal/scheduler/...
+```
+
+### Linting
+
+```bash
+# Run golangci-lint
+make lint
+
+# Auto-fix issues where possible
+golangci-lint run --fix
+```
+
+### Building
+
+```bash
+# Build all binaries
+make build
+
+# Binaries are output to:
+# - bin/api
+# - bin/worker
+# - bin/web
+
+# Build specific binary
+go build -o bin/api ./cmd/api
+```
+
+## Dependency Management
+
+### Adding Dependencies
+
+```bash
+# Add a new Go module
+go get github.com/some/package
+
+# Update go.mod and go.sum
+go mod tidy
+
+# Vendor dependencies (optional)
+go mod vendor
+```
+
+### Updating Dependencies
+
+```bash
+# Update all dependencies
+go get -u ./...
+go mod tidy
+
+# Update specific dependency
+go get -u github.com/some/package
+```
+
+### Nix Flake Updates
+
+```bash
+# Update flake inputs (nixpkgs, etc.)
+nix flake update
+
+# Update specific input
+nix flake lock --update-input nixpkgs
+
+# Show flake info
+nix flake show
+```
+
+## Database Management
+
+### Accessing PostgreSQL
+
+```bash
+# Inside nix develop shell
+
+# Connect to database
+psql
+
+# Run SQL file
+psql -f script.sql
+
+# Dump database
+pg_dump testdb > backup.sql
+
+# Restore database
+psql testdb < backup.sql
+```
+
+### Creating Migrations
+
+```bash
+# Create a new migration
+make migrate-create NAME=add_user_roles
+
+# This creates:
+# - migrations/YYYYMMDDHHMMSS_add_user_roles.up.sql
+# - migrations/YYYYMMDDHHMMSS_add_user_roles.down.sql
+```
+
+### Migration Commands
+
+```bash
+# Apply all pending migrations
+make migrate-up
+
+# Rollback last migration
+make migrate-down
+
+# Rollback all migrations
+make migrate-down-all
+
+# Check migration status
+make db-status
+
+# Force migration version (use with caution)
+make migrate-force VERSION=20240101120000
+```
+
+## Troubleshooting
+
+### PostgreSQL Issues
+
+**Database won't start**:
+```bash
+# Check if already running
+pg_isready
+
+# Stop existing instance
+make db-stop
+
+# Remove data directory and reinitialize
+rm -rf .pg-data .pg-socket
+nix develop  # Will reinitialize
+```
+
+**Connection refused**:
+```bash
+# Check socket path
+echo $PGHOST
+
+# Verify PostgreSQL is running
+pg_isready -h $PGHOST
+
+# Check logs
+cat .pg-data/postgres.log
+```
+
+### Build Issues
+
+**Protobuf generation fails**:
+```bash
+# Ensure you're in nix develop shell
+which protoc
+
+# Reinstall protoc plugins
+go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+```
+
+**Go module issues**:
+```bash
+# Clean module cache
+go clean -modcache
+
+# Re-download dependencies
+go mod download
+
+# Verify modules
+go mod verify
+```
+
+### Nix Issues
+
+**Flake evaluation fails**:
+```bash
+# Update flake lock
+nix flake update
+
+# Clear Nix cache
+nix-collect-garbage -d
+
+# Rebuild from scratch
+nix develop --refresh
+```
+
+**Out of disk space**:
+```bash
+# Clean old Nix generations
+nix-collect-garbage -d
+
+# Clean old build artifacts
+make clean
+```
+
+## IDE Setup
+
+### VS Code
+
+Install recommended extensions:
+- Go (golang.go)
+- Nix IDE (jnoortheen.nix-ide)
+- Protocol Buffers (zxh404.vscode-proto3)
+
+**Settings (.vscode/settings.json)**:
+```json
+{
+  "go.useLanguageServer": true,
+  "go.toolsManagement.autoUpdate": true,
+  "go.lintTool": "golangci-lint",
+  "go.lintOnSave": "workspace",
+  "[go]": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": true
+    }
+  }
+}
+```
+
+### GoLand
+
+1. Open project directory
+2. GoLand will detect Go modules automatically
+3. Set GOROOT to Nix-provided Go: `which go`
+4. Enable Go modules: Settings → Go → Go Modules → Enable
+
+## Next Steps
+
+Now that your development environment is set up:
+
+- [Project Structure](/docs/developer-guide/project-structure) - Understand the codebase organization
+- [Build System](/docs/developer-guide/build-system) - Learn about the build process
+- [Testing](/docs/developer-guide/testing) - Write and run tests
+- [Contributing](/docs/developer-guide/contributing) - Contribution guidelines

@@ -1,0 +1,286 @@
+---
+title: 'Node Agent Overview'
+description: 'Understanding the Narvana Node Agent architecture, responsibilities, and components'
+category: 'node-agent'
+order: 1
+publishDate: 2025-01-17
+---
+
+import { Aside } from 'astro-pure/user'
+import Diagram from '@/components/Diagram.astro'
+
+## What is the Node Agent?
+
+The Narvana Node Agent is a lightweight daemon that runs on compute nodes to manage container deployments. It communicates with the control plane via gRPC bidirectional streaming, receives deployment instructions, and manages the lifecycle of containerized applications using Podman.
+
+The node agent is designed to be:
+
+- **Lightweight**: Minimal resource footprint with efficient Go implementation
+- **Resilient**: Automatic reconnection and state synchronization with control plane
+- **Flexible**: Supports both OCI container and pure Nix deployment modes
+- **Secure**: TLS-encrypted communication and isolated container execution
+
+## Architecture
+
+The node agent consists of several key components that work together to manage deployments:
+
+<Diagram 
+  code={`graph TB
+    CP[Control Plane] <-->|gRPC Stream| Agent[Node Agent]
+    Agent --> DM[Deployment Manager]
+    Agent --> HB[Heartbeat Service]
+    Agent --> Metrics[Metrics Collector]
+    
+    DM --> Podman[Podman Runtime]
+    DM --> Nix[Nix Store]
+    
+    Podman --> C1[Container 1]
+    Podman --> C2[Container 2]
+    Podman --> C3[Container N]
+    
+    Nix --> Store[/nix/store]
+    
+    HB -.->|Status Updates| CP
+    Metrics -.->|Resource Usage| CP
+    
+    style Agent fill:#4f46e5,stroke:#312e81,color:#fff
+    style CP fill:#059669,stroke:#065f46,color:#fff
+    style Podman fill:#7c3aed,stroke:#5b21b6,color:#fff
+    style Nix fill:#0891b2,stroke:#0e7490,color:#fff`}
+  caption="Node Agent Architecture"
+/>
+
+### Core Components
+
+#### 1. gRPC Client
+
+The gRPC client maintains a persistent bidirectional streaming connection with the control plane:
+
+- **Connection Management**: Automatic reconnection with exponential backoff
+- **Stream Handling**: Processes deployment commands and sends status updates
+- **Authentication**: TLS certificate-based authentication
+- **Multiplexing**: Handles multiple concurrent operations over a single connection
+
+#### 2. Deployment Manager
+
+The deployment manager orchestrates the lifecycle of deployments:
+
+- **Deployment Execution**: Pulls images, creates containers, starts services
+- **State Management**: Tracks deployment status and container health
+- **Rollback Support**: Can revert to previous deployment versions
+- **Resource Allocation**: Enforces CPU and memory limits
+
+#### 3. Heartbeat Service
+
+The heartbeat service maintains node health status:
+
+- **Periodic Updates**: Sends heartbeat every 30 seconds (configurable)
+- **Resource Reporting**: Reports CPU, memory, disk usage
+- **Capacity Information**: Advertises available resources for scheduling
+- **Health Checks**: Monitors node health and reports issues
+
+#### 4. Metrics Collector
+
+The metrics collector gathers runtime information:
+
+- **Container Metrics**: CPU, memory, network I/O per container
+- **Node Metrics**: Overall system resource usage
+- **Deployment Metrics**: Success rates, deployment duration
+- **Log Aggregation**: Collects and forwards container logs
+
+## Responsibilities
+
+### Deployment Management
+
+The node agent is responsible for executing deployments received from the control plane:
+
+1. **Receive Deployment**: Accept deployment instructions via gRPC stream
+2. **Pull Artifacts**: Download OCI images or Nix closures
+3. **Prepare Environment**: Set up volumes, networks, secrets
+4. **Start Containers**: Launch containers with specified configuration
+5. **Monitor Health**: Continuously check container health
+6. **Report Status**: Send deployment status updates to control plane
+
+### Container Lifecycle
+
+The agent manages the complete container lifecycle:
+
+- **Creation**: Create containers from images with proper configuration
+- **Starting**: Start containers and wait for health checks
+- **Monitoring**: Track container status and resource usage
+- **Stopping**: Gracefully stop containers on deployment updates
+- **Cleanup**: Remove old containers and unused images
+
+### Resource Management
+
+The agent enforces resource constraints:
+
+- **CPU Limits**: Apply CPU quotas using cgroups
+- **Memory Limits**: Enforce memory limits and OOM handling
+- **Disk Quotas**: Monitor and limit disk usage
+- **Network Bandwidth**: Apply network QoS policies (future)
+
+### State Synchronization
+
+The agent maintains consistency with the control plane:
+
+- **Initial Sync**: On startup, report all running containers
+- **Continuous Updates**: Stream status changes in real-time
+- **Reconciliation**: Periodically verify state matches control plane
+- **Conflict Resolution**: Handle divergent state gracefully
+
+## Communication Protocol
+
+The node agent uses gRPC bidirectional streaming for efficient communication:
+
+### Connection Flow
+
+```
+1. Node Agent starts
+2. Establishes TLS connection to control plane
+3. Authenticates using node certificate
+4. Opens bidirectional stream
+5. Sends initial registration message
+6. Begins heartbeat loop
+7. Listens for deployment commands
+```
+
+### Message Types
+
+**From Control Plane to Node:**
+- `DeploymentRequest`: Deploy a new service version
+- `StopRequest`: Stop a running deployment
+- `HealthCheckRequest`: Request immediate health report
+- `LogRequest`: Request container logs
+
+**From Node to Control Plane:**
+- `RegistrationMessage`: Initial node registration
+- `HeartbeatMessage`: Periodic health and capacity updates
+- `DeploymentStatus`: Deployment progress and completion
+- `LogMessage`: Container log entries
+- `MetricsMessage`: Resource usage metrics
+
+<Aside type='note'>
+The bidirectional stream allows for low-latency communication without polling, enabling real-time deployment updates and efficient resource utilization.
+</Aside>
+
+## Deployment Modes
+
+The node agent supports two deployment modes:
+
+### OCI Container Mode
+
+In OCI mode, the agent deploys pre-built container images:
+
+- **Image Source**: Pulls from OCI registries (Docker Hub, GHCR, private registries)
+- **Runtime**: Uses Podman to run containers
+- **Compatibility**: Works with any OCI-compliant image
+- **Performance**: Fast startup, standard container behavior
+
+### Pure Nix Mode
+
+In Pure Nix mode, the agent uses Nix to build and run applications:
+
+- **Build Source**: Uses Nix flakes from the Attic cache
+- **Runtime**: Runs applications directly from /nix/store
+- **Reproducibility**: Guaranteed reproducible builds
+- **Efficiency**: Shared dependencies across deployments
+
+<Aside type='tip'>
+You can mix both modes on the same node. The control plane decides which mode to use based on the build strategy configured for each service.
+</Aside>
+
+## Security Model
+
+The node agent implements multiple security layers:
+
+### Network Security
+
+- **TLS Encryption**: All communication encrypted with TLS 1.3
+- **Certificate Authentication**: Mutual TLS with node certificates
+- **Firewall Rules**: Only control plane can connect to agent
+
+### Container Isolation
+
+- **Rootless Podman**: Containers run without root privileges
+- **Namespace Isolation**: Separate PID, network, mount namespaces
+- **Seccomp Profiles**: Restrict system calls
+- **AppArmor/SELinux**: Additional MAC layer (when available)
+
+### Secret Management
+
+- **Encrypted Secrets**: Secrets encrypted at rest using SOPS
+- **Runtime Injection**: Secrets injected as environment variables or files
+- **No Persistence**: Secrets never written to disk unencrypted
+- **Automatic Rotation**: Support for secret rotation without downtime
+
+## High Availability
+
+The node agent is designed for resilience:
+
+### Automatic Recovery
+
+- **Connection Retry**: Exponential backoff reconnection to control plane
+- **State Persistence**: Deployment state saved to local database
+- **Crash Recovery**: Restarts containers after agent restart
+- **Graceful Shutdown**: Drains connections before stopping
+
+### Failure Handling
+
+- **Container Failures**: Automatic restart with configurable policies
+- **Network Failures**: Queues updates until connection restored
+- **Disk Failures**: Alerts control plane and stops accepting deployments
+- **OOM Conditions**: Reports and handles out-of-memory situations
+
+## Monitoring and Observability
+
+The node agent provides comprehensive observability:
+
+### Logs
+
+- **Structured Logging**: JSON-formatted logs with context
+- **Log Levels**: Configurable verbosity (debug, info, warn, error)
+- **Log Forwarding**: Streams container logs to control plane
+- **Log Rotation**: Automatic rotation to prevent disk fill
+
+### Metrics
+
+- **Prometheus Metrics**: Exposes metrics in Prometheus format
+- **Resource Metrics**: CPU, memory, disk, network usage
+- **Deployment Metrics**: Success rate, duration, failure reasons
+- **Custom Metrics**: Application-specific metrics from containers
+
+### Health Checks
+
+- **Liveness Probe**: Verifies agent is running
+- **Readiness Probe**: Checks if agent can accept deployments
+- **Container Health**: Monitors container health checks
+- **Dependency Health**: Verifies Podman and Nix availability
+
+## Performance Characteristics
+
+The node agent is optimized for efficiency:
+
+### Resource Usage
+
+- **Memory**: Approximately 50-100 MB baseline, scales with container count
+- **CPU**: Less than 1% idle, spikes during deployments
+- **Disk**: Approximately 100 MB for agent binary and state
+- **Network**: Minimal overhead, mostly deployment traffic
+
+### Scalability
+
+- **Containers per Node**: Supports over 100 containers per node
+- **Concurrent Deployments**: Handles over 10 simultaneous deployments
+- **Heartbeat Frequency**: 30 seconds (configurable)
+- **Metric Collection**: Every 60 seconds (configurable)
+
+## Next Steps
+
+Now that you understand the node agent architecture, learn how to:
+
+- [Install the Node Agent](/docs/node-agent/installation)
+- [Configure the Node Agent](/docs/node-agent/configuration)
+- [Understand Deployment Modes](/docs/node-agent/deployment-modes)
+- [Operate and Monitor Nodes](/docs/node-agent/operations)
+

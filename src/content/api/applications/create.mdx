@@ -1,0 +1,160 @@
+---
+title: 'Create Application'
+description: 'Create a new application in your organization'
+endpoint: '/v1/apps'
+method: 'POST'
+auth: true
+order: 2
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="POST"
+  path="/v1/apps"
+  description="Create a new application within your organization. Applications serve as containers for related services."
+  auth={true}
+/>
+
+## Overview
+
+Creates a new application that can contain multiple services. Applications provide logical grouping and organization for your deployments.
+
+## Request Body
+
+```json
+{
+  "name": "my-web-app",
+  "description": "My production web application"
+}
+```
+
+### Parameters
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | Yes | Application name (alphanumeric, hyphens, underscores; 3-63 chars) |
+| `description` | string | No | Application description (max 500 chars) |
+
+## Response
+
+### Success Response (201 Created)
+
+```json
+{
+  "id": "app_abc123",
+  "name": "my-web-app",
+  "description": "My production web application",
+  "organizationID": "org_xyz789",
+  "createdAt": "2024-01-17T10:00:00Z",
+  "updatedAt": "2024-01-17T10:00:00Z"
+}
+```
+
+## Error Responses
+
+### 400 Bad Request
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid application name",
+    "details": [
+      {
+        "field": "name",
+        "message": "Name must be 3-63 characters and contain only alphanumeric characters, hyphens, and underscores"
+      }
+    ]
+  }
+}
+```
+
+### 409 Conflict
+
+```json
+{
+  "error": {
+    "code": "APP_EXISTS",
+    "message": "An application with this name already exists in your organization"
+  }
+}
+```
+
+## Example Usage
+
+### cURL
+
+```bash
+curl -X POST http://localhost:8080/api/v1/apps \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "my-web-app",
+    "description": "My production web application"
+  }'
+```
+
+### JavaScript
+
+```javascript
+const token = localStorage.getItem('authToken');
+
+const response = await fetch('http://localhost:8080/api/v1/apps', {
+  method: 'POST',
+  headers: {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'my-web-app',
+    description: 'My production web application'
+  })
+});
+
+const app = await response.json();
+console.log('Created application:', app.id);
+```
+
+### Python
+
+```python
+import requests
+
+headers = {
+    'Authorization': f'Bearer {token}',
+    'Content-Type': 'application/json'
+}
+
+response = requests.post(
+    'http://localhost:8080/api/v1/apps',
+    headers=headers,
+    json={
+        'name': 'my-web-app',
+        'description': 'My production web application'
+    }
+)
+
+app = response.json()
+print(f"Created application: {app['id']}")
+```
+
+## Naming Rules
+
+Application names must follow these rules:
+- 3-63 characters in length
+- Start with a letter or number
+- Contain only lowercase letters, numbers, hyphens, and underscores
+- Not end with a hyphen
+- Be unique within your organization
+
+Valid examples: `my-app`, `web_service`, `api-v2`
+Invalid examples: `-myapp`, `my app`, `MY-APP`, `a`
+
+## Related Endpoints
+
+- [GET /v1/apps](/api/applications/list) - List all applications
+- [GET /v1/apps/\{appID\}](/api/applications/get) - Get application details
+- [POST /v1/apps/\{appID\}/services](/api/services/create) - Create service in application
+

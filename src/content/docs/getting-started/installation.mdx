@@ -1,0 +1,443 @@
+---
+title: 'Installation Guide'
+description: 'Install and configure Narvana control plane and node agents'
+category: 'getting-started'
+order: 2
+publishDate: 2025-01-17
+---
+
+import { Steps, Aside, Tabs, TabItem } from 'astro-pure/user'
+import CodeBlock from '@/components/CodeBlock.astro'
+
+## System Requirements
+
+Before installing Narvana, ensure your system meets these requirements:
+
+### Control Plane Requirements
+
+- **Operating System**: Linux (Ubuntu 22.04+, Debian 11+, or NixOS recommended)
+- **Nix**: Version 2.18+ with flakes enabled
+- **Go**: Version 1.21+ (for development/building from source)
+- **PostgreSQL**: Version 14+ (for state storage)
+- **Memory**: Minimum 2GB RAM, 4GB+ recommended
+- **Disk**: 20GB+ for builds and binary cache
+- **Network**: Stable internet connection for initial setup
+
+### Node Agent Requirements
+
+- **Operating System**: Linux with systemd
+- **Nix**: Version 2.18+ with flakes enabled
+- **Podman**: Version 4.0+ (for OCI mode deployments)
+- **Memory**: Minimum 1GB RAM per node, 4GB+ recommended
+- **Disk**: 10GB+ per node for container images
+- **Network**: Connectivity to control plane
+
+<Aside type='note'>
+Narvana is designed for Linux environments. While it may work on macOS for development, production deployments should use Linux.
+</Aside>
+
+## Quick Installation with Nix
+
+The fastest way to get started is using the provided installation script with Nix flakes.
+
+### Install Control Plane
+
+<Steps>
+
+1. **Enable Nix Flakes**
+
+   If you haven't already, enable flakes in your Nix configuration:
+
+   ```bash
+   mkdir -p ~/.config/nix
+   echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
+   ```
+
+2. **Clone the Repository**
+
+   ```bash
+   git clone https://github.com/narvanalabs/control-plane.git
+   cd control-plane
+   ```
+
+3. **Run the Installation Script**
+
+   The repository includes an installation script that sets up the control plane:
+
+   ```bash
+   ./scripts/install.sh
+   ```
+
+   This script will:
+   - Build the control plane binary using Nix
+   - Set up PostgreSQL database
+   - Create systemd service files
+   - Generate initial configuration
+
+4. **Configure the Control Plane**
+
+   Edit the configuration file at `/etc/narvana/control-plane.env`:
+
+   ```bash
+   # Database connection
+   DATABASE_URL=postgres://narvana:password@localhost:5432/narvana
+   
+   # Server configuration
+   HTTP_PORT=8080
+   GRPC_PORT=9090
+   
+   # JWT secret for authentication
+   JWT_SECRET=your-secure-random-secret-here
+   
+   # Binary cache (Attic)
+   ATTIC_ENDPOINT=http://localhost:8081
+   ATTIC_TOKEN=your-attic-token
+   
+   # Build workers
+   BUILD_WORKERS=4
+   ```
+
+   <Aside type='caution'>
+   Make sure to change the `JWT_SECRET` to a secure random value! You can generate one with:
+   ```bash
+   openssl rand -base64 32
+   ```
+   </Aside>
+
+5. **Start the Control Plane**
+
+   ```bash
+   sudo systemctl enable narvana-control-plane
+   sudo systemctl start narvana-control-plane
+   ```
+
+6. **Verify Installation**
+
+   Check that the control plane is running:
+
+   ```bash
+   sudo systemctl status narvana-control-plane
+   curl http://localhost:8080/health
+   ```
+
+</Steps>
+
+### Install Node Agent
+
+<Steps>
+
+1. **Clone the Node Agent Repository**
+
+   ```bash
+   git clone https://github.com/narvanalabs/node-agent.git
+   cd node-agent
+   ```
+
+2. **Run the Installation Script**
+
+   ```bash
+   ./scripts/install.sh
+   ```
+
+3. **Configure the Node Agent**
+
+   Edit the configuration file at `/etc/narvana/node-agent.env`:
+
+   ```bash
+   # Control plane connection
+   CONTROL_PLANE_URL=grpc://your-control-plane:9090
+   
+   # Node identification
+   NODE_NAME=node-1
+   NODE_REGION=us-east
+   
+   # Deployment mode: "oci" or "nix"
+   DEPLOYMENT_MODE=oci
+   
+   # Resource limits
+   MAX_CPU_CORES=4
+   MAX_MEMORY_GB=8
+   
+   # Podman configuration (for OCI mode)
+   PODMAN_SOCKET=/run/podman/podman.sock
+   ```
+
+4. **Start the Node Agent**
+
+   ```bash
+   sudo systemctl enable narvana-node-agent
+   sudo systemctl start narvana-node-agent
+   ```
+
+5. **Verify Node Registration**
+
+   Check that the node has registered with the control plane:
+
+   ```bash
+   sudo systemctl status narvana-node-agent
+   # Check control plane logs for node registration
+   ```
+
+</Steps>
+
+## Manual Installation
+
+If you prefer to build from source or need more control over the installation:
+
+### Build Control Plane from Source
+
+<Steps>
+
+1. **Install Dependencies**
+
+   <Tabs>
+   <TabItem label='Ubuntu/Debian'>
+   ```bash
+   sudo apt update
+   sudo apt install -y git curl build-essential postgresql-14
+   ```
+   </TabItem>
+   <TabItem label='NixOS'>
+   ```bash
+   # Dependencies are managed by the flake
+   nix develop
+   ```
+   </TabItem>
+   </Tabs>
+
+2. **Install Go**
+
+   ```bash
+   # Download and install Go 1.21+
+   wget https://go.dev/dl/go1.21.6.linux-amd64.tar.gz
+   sudo tar -C /usr/local -xzf go1.21.6.linux-amd64.tar.gz
+   export PATH=$PATH:/usr/local/go/bin
+   ```
+
+3. **Clone and Build**
+
+   ```bash
+   git clone https://github.com/narvanalabs/control-plane.git
+   cd control-plane
+   
+   # Using Nix (recommended)
+   nix build
+   
+   # Or using Go directly
+   go build -o narvana-control-plane ./cmd/control-plane
+   ```
+
+4. **Set Up PostgreSQL**
+
+   ```bash
+   sudo -u postgres psql
+   ```
+
+   ```sql
+   CREATE DATABASE narvana;
+   CREATE USER narvana WITH ENCRYPTED PASSWORD 'your-password';
+   GRANT ALL PRIVILEGES ON DATABASE narvana TO narvana;
+   \q
+   ```
+
+5. **Run Database Migrations**
+
+   ```bash
+   ./narvana-control-plane migrate up
+   ```
+
+6. **Create Systemd Service**
+
+   Create `/etc/systemd/system/narvana-control-plane.service`:
+
+   ```ini
+   [Unit]
+   Description=Narvana Control Plane
+   After=network.target postgresql.service
+   
+   [Service]
+   Type=simple
+   User=narvana
+   EnvironmentFile=/etc/narvana/control-plane.env
+   ExecStart=/usr/local/bin/narvana-control-plane serve
+   Restart=on-failure
+   RestartSec=5s
+   
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+7. **Enable and Start**
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable narvana-control-plane
+   sudo systemctl start narvana-control-plane
+   ```
+
+</Steps>
+
+### Build Node Agent from Source
+
+<Steps>
+
+1. **Install Podman**
+
+   <Tabs>
+   <TabItem label='Ubuntu 22.04+'>
+   ```bash
+   sudo apt update
+   sudo apt install -y podman
+   ```
+   </TabItem>
+   <TabItem label='Debian 11+'>
+   ```bash
+   sudo apt update
+   sudo apt install -y podman
+   ```
+   </TabItem>
+   <TabItem label='NixOS'>
+   ```nix
+   # Add to configuration.nix
+   virtualisation.podman.enable = true;
+   ```
+   </TabItem>
+   </Tabs>
+
+2. **Clone and Build**
+
+   ```bash
+   git clone https://github.com/narvanalabs/node-agent.git
+   cd node-agent
+   
+   # Using Nix (recommended)
+   nix build
+   
+   # Or using Go directly
+   go build -o narvana-node-agent ./cmd/node-agent
+   ```
+
+3. **Create Systemd Service**
+
+   Create `/etc/systemd/system/narvana-node-agent.service`:
+
+   ```ini
+   [Unit]
+   Description=Narvana Node Agent
+   After=network.target
+   
+   [Service]
+   Type=simple
+   User=root
+   EnvironmentFile=/etc/narvana/node-agent.env
+   ExecStart=/usr/local/bin/narvana-node-agent
+   Restart=on-failure
+   RestartSec=5s
+   
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+4. **Enable and Start**
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable narvana-node-agent
+   sudo systemctl start narvana-node-agent
+   ```
+
+</Steps>
+
+## Configuration Reference
+
+### Control Plane Environment Variables
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `DATABASE_URL` | PostgreSQL connection string | - | Yes |
+| `HTTP_PORT` | HTTP API server port | `8080` | No |
+| `GRPC_PORT` | gRPC server port for nodes | `9090` | No |
+| `JWT_SECRET` | Secret for JWT token signing | - | Yes |
+| `ATTIC_ENDPOINT` | Binary cache endpoint | - | Yes |
+| `ATTIC_TOKEN` | Binary cache auth token | - | Yes |
+| `BUILD_WORKERS` | Number of concurrent build workers | `4` | No |
+| `LOG_LEVEL` | Logging level (debug, info, warn, error) | `info` | No |
+
+### Node Agent Environment Variables
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `CONTROL_PLANE_URL` | gRPC URL of control plane | - | Yes |
+| `NODE_NAME` | Unique node identifier | hostname | No |
+| `NODE_REGION` | Node region/datacenter | `default` | No |
+| `DEPLOYMENT_MODE` | Deployment mode: `oci` or `nix` | `oci` | No |
+| `MAX_CPU_CORES` | Maximum CPU cores to allocate | all | No |
+| `MAX_MEMORY_GB` | Maximum memory in GB | all | No |
+| `PODMAN_SOCKET` | Podman socket path | `/run/podman/podman.sock` | No |
+| `LOG_LEVEL` | Logging level | `info` | No |
+
+## Binary Cache Setup (Attic)
+
+Narvana uses [Attic](https://github.com/zhaofengli/attic) for binary caching. This dramatically speeds up builds by caching Nix store paths.
+
+<Steps>
+
+1. **Install Attic**
+
+   ```bash
+   nix profile install github:zhaofengli/attic
+   ```
+
+2. **Start Attic Server**
+
+   ```bash
+   atticd --listen 0.0.0.0:8081 --database-url postgres://attic:password@localhost:5432/attic
+   ```
+
+3. **Create a Cache**
+
+   ```bash
+   attic cache create narvana
+   attic cache configure narvana --public
+   ```
+
+4. **Generate Token**
+
+   ```bash
+   attic login http://localhost:8081
+   attic token create narvana-control-plane
+   ```
+
+5. **Configure Control Plane**
+
+   Add the Attic endpoint and token to your control plane configuration.
+
+</Steps>
+
+<Aside type='tip'>
+For production deployments, consider running Attic behind a reverse proxy with HTTPS and proper authentication.
+</Aside>
+
+## Verification
+
+After installation, verify that everything is working:
+
+```bash
+# Check control plane health
+curl http://localhost:8080/health
+
+# Check if you can register a user
+curl -X POST http://localhost:8080/auth/can-register
+
+# List registered nodes
+curl -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  http://localhost:8080/v1/nodes
+```
+
+## Next Steps
+
+Now that Narvana is installed, continue to the [Quick Start Guide](/docs/getting-started/quick-start) to deploy your first application!
+
+For detailed configuration options, see the [Configuration Guide](/docs/user-guide/configuration).
+
+For production deployment best practices, see the [Production Deployment Guide](/docs/user-guide/production-deployment).

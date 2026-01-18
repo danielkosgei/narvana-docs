@@ -1,0 +1,53 @@
+---
+title: 'List Services'
+description: 'Retrieve all services within an application'
+endpoint: '/v1/apps/\{appID\}/services'
+method: 'GET'
+auth: true
+order: 1
+publishDate: 2024-01-17
+---
+
+import APIEndpoint from '@/components/APIEndpoint.astro'
+
+<APIEndpoint
+  method="GET"
+  path="/v1/apps/\{appID\}/services"
+  description="Retrieve a list of all services within a specific application."
+  auth={true}
+/>
+
+## Path Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `appID` | string | Unique application identifier |
+
+## Response (200 OK)
+
+```json
+{
+  "data": [
+    {
+      "name": "web",
+      "appID": "app_abc123",
+      "buildStrategy": "auto-node",
+      "gitURL": "https://github.com/user/repo.git",
+      "gitBranch": "main",
+      "resourceTier": "small",
+      "status": "running",
+      "replicas": 2,
+      "createdAt": "2024-01-15T10:00:00Z",
+      "updatedAt": "2024-01-17T14:30:00Z"
+    }
+  ]
+}
+```
+
+## Example Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8080/api/v1/apps/app_abc123/services
+```
+
