@@ -52,8 +52,9 @@ describe('Responsive Design Tests', () => {
       await page.goto(baseURL)
       
       // Check that hamburger menu button is visible
-      const menuButton = await page.locator('#toggleMenu')
-      await expect(menuButton).toBeVisible()
+      const menuButton = page.locator('#toggleMenu')
+      const isVisible = await menuButton.isVisible()
+      expect(isVisible).toBe(true)
     })
 
     it('should expand mobile navigation when hamburger is clicked', async () => {
@@ -99,8 +100,9 @@ describe('Responsive Design Tests', () => {
     it('should display sidebar toggle button on mobile docs pages', async () => {
       await page.goto(`${baseURL}/docs/setup/quick-start`)
       
-      const sidebarButton = await page.locator('#sidebar-btn')
-      await expect(sidebarButton).toBeVisible()
+      const sidebarButton = page.locator('#sidebar-btn')
+      const isVisible = await sidebarButton.isVisible()
+      expect(isVisible).toBe(true)
     })
 
     it('should show sidebar when toggle button is clicked on mobile', async () => {
@@ -163,17 +165,18 @@ describe('Responsive Design Tests', () => {
       await page.goto(baseURL)
       
       // On tablet, menu items should be visible without clicking hamburger
-      const menuItems = await page.locator('#headerExpandContent a')
+      const menuItems = page.locator('#headerExpandContent a')
       const firstItem = menuItems.first()
-      
-      await expect(firstItem).toBeVisible()
+      const isVisible = await firstItem.isVisible()
+      expect(isVisible).toBe(true)
     })
 
     it('should show sidebar on tablet docs pages', async () => {
       await page.goto(`${baseURL}/docs/setup/quick-start`)
       
-      const sidebar = await page.locator('#sidebar')
-      await expect(sidebar).toBeVisible()
+      const sidebar = page.locator('#sidebar')
+      const isVisible = await sidebar.isVisible()
+      expect(isVisible).toBe(true)
     })
 
     it('should have proper spacing on tablet', async () => {
@@ -378,14 +381,15 @@ describe('Responsive Design Tests', () => {
     it('should show sidebar without toggle on desktop', async () => {
       await page.goto(`${baseURL}/docs/setup/quick-start`)
       
-      const sidebar = await page.locator('#sidebar')
-      await expect(sidebar).toBeVisible()
+      const sidebar = page.locator('#sidebar')
+      const sidebarVisible = await sidebar.isVisible()
+      expect(sidebarVisible).toBe(true)
       
       // Sidebar toggle button should be hidden on desktop
-      const sidebarButton = await page.locator('#sidebar-btn')
-      const isVisible = await sidebarButton.isVisible()
+      const sidebarButton = page.locator('#sidebar-btn')
+      const buttonVisible = await sidebarButton.isVisible()
       
-      expect(isVisible).toBe(false)
+      expect(buttonVisible).toBe(false)
     })
 
     it('should have proper content width on desktop', async () => {

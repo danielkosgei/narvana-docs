@@ -20,7 +20,7 @@ test.describe('Performance Optimization', () => {
       }
 
       const { lhr } = runnerResult
-      const performanceScore = lhr.categories.performance.score * 100
+      const performanceScore = (lhr.categories.performance.score ?? 0) * 100
 
       console.log(`Performance Score: ${performanceScore}`)
       console.log(`First Contentful Paint: ${lhr.audits['first-contentful-paint'].displayValue}`)
